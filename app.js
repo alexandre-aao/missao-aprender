@@ -1042,12 +1042,22 @@ const worldScenes = {math:'🧮', review:'🧩', science:'🌱', words:'📚', l
 function scene(key, icon){
  return `<span class="world-scene" aria-hidden="true"><span>${icon}</span><small>${worldScenes[key]||'✨'}</small></span>`;
 }
+const cardScenes = {
+ math: '<span class="ten-frame">' + '<i></i>'.repeat(10) + '</span>',
+ review: '<span>🧸</span><b>① ②</b>',
+ science: '<span>🌿</span><i>🔍</i>',
+ words: '<span>📖</span><b>A B</b>',
+ logic: '<b>● ▲ ●</b>',
+ code: '<span>🤖</span><b>→</b><i>⭐</i>',
+ english: '<span>🎧</span><b>Hello!</b>',
+ money: '<span>🛒</span><i>🪙</i>'
+};
 function worldCard(key,featured=false,recommended=null){
  const w=WORLDS[key],done=completed(key),all=worldMissions(key).length;
  return `<button type="button" class="world ${w.css}${featured?' home-review':''}" data-nav="${key}" aria-label="Abrir ${escapeHtml(w.name)}">
- ${featured||!w.label?'':`<span class="tag">${w.label}</span>`}<span class="world-icon" aria-hidden="true">${scene(key,w.icon)}</span>
+ ${featured||!w.label?'':`<span class="tag">${w.label}</span>`}<span class="world-icon card-scene" aria-hidden="true">${cardScenes[key]}</span>
  <strong>${w.name}</strong><p>${key==='math'?`Descubra os números do ${data.grade}º ano`:recommended?`Sugestão: ${escapeHtml(recommended.title)}`:w.subtitle}</p>
- <span class="world-link">${done} de ${all} missões · ${featured?'Abrir revisão':'Explorar'} <span aria-hidden="true">→</span></span></button>`;
+ <span class="world-link"><small>${done} de ${all} missões</small> ${featured?'Abrir revisão':'Explorar'} <span aria-hidden="true">→</span></span></button>`;
 }
 function homeView(){
  const next=lastProgress(),all=currentMissions(),done=all.filter(missionDone).length,pct=Math.round(done/Math.max(1,all.length)*100);
@@ -1180,7 +1190,7 @@ function discoveryBoard(){
 function activityView(){
  if(!session)return'';
  const m=session.mission,steps=m.questions,progress=100*(session.step/steps);
- return `<div class="activity-shell"><button type="button" class="breadcrumbs" data-nav="${m.world}">← Voltar às aventuras</button>
+ return `<div class="activity-shell playing"><button type="button" class="breadcrumbs" data-nav="${m.world}">← Voltar às aventuras</button>
  <div class="activity-meta"><span>${m.icon} ${escapeHtml(m.title)}</span><small>${m.world==='science'?'Hora de descobrir!':`Passo ${session.step+1} de ${steps}`}</small></div>
  <div class="activity-bar" role="progressbar" aria-label="Progresso da missão" aria-valuemin="0" aria-valuemax="${steps}" aria-valuenow="${session.step}"><span style="width:${progress}%"></span></div>
  <section class="activity-card">${m.type==='interactive'?interactive.render(m.rounds[session.step],session.game,session.resolved):m.world==='science'?(m.type==='gravity'?gravityBoard():m.type==='daynight'?dayNightBoard():m.type==='investigation'?investigationBoard():discoveryBoard()):m.type==='curriculum'?curriculumActivity():mathActivity()}${m.type==='interactive'?feedbackHtml():''}</section>
