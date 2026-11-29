@@ -964,7 +964,7 @@ const MISSIONS=[...BASE_MISSIONS,...SKILLS.map(s=>({
  id:s.id,world:s.grade==='P'?'review':'math',grade:s.grade,
  title:s.title,desc:s.desc,icon:unitIcons[s.unit]||'📚',
  type:'curriculum',questions:8,unit:s.unit,skill:s,bncc:s.bncc
-})),...SCIENCE_DISCOVERIES,...SCIENCE_INVESTIGATIONS,...(expansion?.missions||[])].map(m=>m.world==='science'?{...m,topic:m.topic||SCIENCE_TOPIC_BY_ID[m.id]||'materiais'}:m);
+})),...SCIENCE_DISCOVERIES,...SCIENCE_INVESTIGATIONS,...(expansion?.missions||[]),...(expansion?.fabrica||[])].map(m=>m.world==='science'?{...m,topic:m.topic||SCIENCE_TOPIC_BY_ID[m.id]||'materiais'}:m);
 const WORLDS={
  math:{name:'Matemática',subtitle:'Sua trilha principal do 1º ano',icon:'🔢',css:'math',label:'PRINCIPAL',detail:'Conte, junte e compare. Aprender matemática pode ser uma aventura.'},
  review:{name:'Revisão da pré-escola',subtitle:'Conte, compare e reconheça formas',icon:'🧸',css:'review',label:'AQUECIMENTO',detail:'Revisite os primeiros desafios e fortaleça suas habilidades, sem trocar o ano escolar.'},
@@ -1102,8 +1102,8 @@ function worldView(world){
  const ms=all.filter(m=>unitFilter==='all'||m.unit===unitFilter);
  const upcoming=all.find(m=>!missionDone(m))||all[0];
  const groups=new Map();
- for(const m of ms){const key=world==='science'?(m.topic||'materiais'):(m.unit&&UNITS[m.unit]?m.unit:'jogos');
- if(!groups.has(key))groups.set(key,{label:world==='science'?(SCIENCE_TOPICS[key]||'🔬 Descobertas'):key==='jogos'?'🎮 Missões especiais':`${UNITS[key].emoji} ${UNITS[key].label}`,items:[]});
+ for(const m of ms){const key=m.trail|| (world==='science'?(m.topic||'materiais'):(m.unit&&UNITS[m.unit]?m.unit:'jogos'));
+ if(!groups.has(key))groups.set(key,{label:m.trail||(world==='science'?(SCIENCE_TOPICS[key]||'🔬 Descobertas'):key==='jogos'?'🎮 Missões especiais':`${UNITS[key].emoji} ${UNITS[key].label}`),items:[]});
  groups.get(key).items.push(m);}
  const ordered=world==='science'?['corpo','materiais','vida','terra'].filter(k=>groups.has(k)).map(k=>groups.get(k)):[...groups.values()];
  const sections=ordered.map((g,i)=>`<details class="mission-section" ${unitFilter!=='all'||i===0?'open':''}>
@@ -1343,7 +1343,7 @@ function playGame(button){
  const {game:name,value}=button.dataset;
  const round=session.mission.rounds[session.step];
  if(name==='speak'||name==='english'){
-  const text=name==='english'?round.english:[round.passage,round.speech||round.prompt].filter(Boolean).join(' ');
+  const text=name==='english'?round.english:[round.passage,round.speech||round.prompt,round.kind==='dezenas'&&session.feedback?.text].filter(Boolean).join(' ');
   if(text)playSpeech(text,name==='english'?'en-US':'pt-BR');
   return;
  }
@@ -1356,7 +1356,13 @@ function playGame(button){
  }
  const outcome=interactive.action(round,session.game,name,value);
  if(outcome==='run'){void runProgram(round,session);return}
- if(outcome)gameAttempt(outcome,round);
+ if(outcome){
+  gameAttempt(outcome,round);
+  if(round.kind==='dezenas'&&outcome==='wrong'){
+   session.feedback.text=interactive.factoryHint(round,session.game);
+   playSpeech(session.feedback.text,'pt-BR');
+  }
+ }
  else if(session.feedback?.kind==='wrong')session.feedback=null;
  render();
  const controls=[...document.querySelectorAll('[data-game]')];

@@ -440,3 +440,11 @@ a.btn{text-decoration:none}
  .hero-kids+.section-heading h2 {font-size:21px}
  .home-worlds .world-link small {display:inline;margin-right:5px}
 }
+.factory {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:14px}
+.factory-tray {display:flex;align-content:flex-start;align-items:center;flex-wrap:wrap;gap:8px;min-height:60px;margin:7px 0;padding:8px;background:#f4f1fb;border-radius:12px}
+.factory .crate {display:grid;grid-template-columns:repeat(5,10px);gap:2px;padding:4px;background:#54438e;border-radius:6px}
+.factory .crate i {width:10px;height:10px;border-radius:2px;background:#81769e}
+.factory .crate .piece,.factory .loose .piece {background:#ffe491}
+.factory .loose .piece {width:15px;height:15px;border:1px solid #816b3b;border-radius:3px}
+.factory-tools {display:flex;gap:8px}
+.factory-tools button {min-height:48px;padding:8px 14px}

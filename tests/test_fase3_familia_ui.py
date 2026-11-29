@@ -57,16 +57,16 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
  page.set_content(game)
  page.locator('#ma-bloqueio-manutencao').wait_for(state='visible')
- assert page.evaluate('window.MissaoAprenderTest.MISSIONS.length')==140
+ assert page.evaluate('window.MissaoAprenderTest.MISSIONS.length')==143
  assert 'Pausa para ajustes educativos.' in page.locator('#ma-bloqueio-manutencao').inner_text()
  assert page.locator('#ma-bloqueio-manutencao a').get_attribute('href')=='./conta.html'
- print('OK fase3 manutenção: aviso público, bloqueio visual, 140 missões intactas')
+ print('OK fase3 manutenção: aviso público, bloqueio visual, 143 missões intactas')
  page.close()
  offline=document().replace('<script>window.__testStore=',
  '<script>window.fetch=async()=>{throw Error("offline")};</script><script>window.__testStore=')
  page=b.new_page()
  page.set_content(offline)
- assert page.evaluate('window.MissaoAprenderTest.MISSIONS.length')==140
+ assert page.evaluate('window.MissaoAprenderTest.MISSIONS.length')==143
  assert page.locator('#ma-bloqueio-manutencao').count()==0
  print('OK fase3 offline: jogo local permanece disponível')
  page.close();b.close()

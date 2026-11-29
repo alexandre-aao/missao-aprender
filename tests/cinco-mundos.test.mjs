@@ -47,15 +47,15 @@ const purchases={
  'fin-poupar':[['Nota de 2 reais']]
 };
 
-test('140 IDs únicos coincidem com o catálogo do aplicativo e há oito cartões em Aventuras',()=>{
+test('143 IDs únicos coincidem com o catálogo do aplicativo e há oito cartões em Aventuras',()=>{
  const app=boot();
  const {MISSIONS, WORLDS}=app.context.MissaoAprenderTest;
  assert.equal(Object.keys(WORLDS).length,8);
- assert.equal(MISSIONS.length,140);
+ assert.equal(MISSIONS.length,143);
  assert.deepEqual([...MISSIONS.map(m=>m.id)].sort(),[...IDS_MISSOES].sort());
- assert.equal(new Set(IDS_MISSOES).size,140);
+ assert.equal(new Set(IDS_MISSOES).size,143);
  const counts=Object.fromEntries(Object.keys(WORLDS).map(key=>[key,MISSIONS.filter(m=>m.world===key).length]));
- assert.deepEqual(counts,{math:66,review:10,science:20,words:12,logic:8,code:8,english:8,money:8});
+ assert.deepEqual(counts,{math:69,review:10,science:20,words:12,logic:8,code:8,english:8,money:8});
  app.click({nav:'adventures'});
  assert.equal((app.html().match(/class="world /g)||[]).length,8);
 });
@@ -179,4 +179,28 @@ test('a loja rejeita compras acima do orçamento e permite retirar produtos',()=
  game(app,'select','Maçã');
  game(app,'check');
  assert.match(app.html(),/data-next="1"/);
+});
+
+test('fábrica mantém a montagem após a inversão e registra os três pedidos',()=>{
+ const app=boot();
+ const {activity,fabrica}=app.context.MissaoMundos;
+ for(const m of fabrica){
+  app.click({start:m.id});
+  for(const round of m.rounds){
+   const filling=round.goal===10;
+   for(let n=0;n<(filling?0:Math.floor(round.goal/10));n++)game(app,'box','add');
+   for(let n=0;n<(filling?10:round.goal%10);n++)game(app,'piece','add');
+   game(app,'check');
+   assert.match(app.html(),/data-next="1"/);
+   app.click({next:'1'});
+  }
+  assert.match(app.html(),/Missão concluída!/);
+ }
+ const round=fabrica[1].rounds[0],state=activity.create(round);
+ for(let n=0;n<4;n++)activity.action(round,state,'box','add');
+ activity.action(round,state,'piece','add');
+ assert.equal(activity.action(round,state,'check',''),'wrong');
+ assert.match(activity.factoryHint(round,state),/4 caixas cheias/);
+ assert.equal(state.boxes,4);
+ assert.equal(state.pieces,1);
 });

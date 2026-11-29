@@ -1,6 +1,6 @@
-# Missão Aprender — oito mundos, 140 missões
+# Missão Aprender — oito mundos, 143 missões
 
-Projeto educacional independente, com foco no 1º ano e revisão da pré-escola. O catálogo reúne 96 missões anteriores e 44 de alfabetização, lógica, programação, inglês e educação financeira. Veja as [44 missões e referências pedagógicas](docs/expansao-cinco-mundos.md).
+Projeto educacional independente, com foco no 1º ano e revisão da pré-escola. A Fábrica das Dezenas acrescenta três missões de Matemática ao catálogo de 96 missões anteriores e 44 de alfabetização, lógica, programação, inglês e educação financeira. Veja as [44 missões e referências pedagógicas](docs/expansao-cinco-mundos.md).
 
 Produção: https://missao-aprender.vercel.app
 Área dos responsáveis: https://missao-aprender.vercel.app/conta.html
