@@ -23,7 +23,7 @@ with sync_playwright() as p:
  page.wait_for_function('window.MissaoAprenderTest.getOcultas().includes("c-gravidade")')
  assert page.evaluate('window.MissaoAprenderTest.MISSIONS.length')==143
  assert page.evaluate('window.MissaoAprenderTest.worldMissions("science").length')==19
- assert page.evaluate('window.MissaoAprenderTest.worldMissions("math").length')==29
+ assert page.evaluate('window.MissaoAprenderTest.worldMissions("math").length')==32
  assert page.evaluate('window.MissaoAprenderTest.getData().missions["c-gravidade"].stars')==3
  go_world(page,'science')
  assert page.locator('[data-start="c-gravidade"]').count()==0
