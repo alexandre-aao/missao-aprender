@@ -17,7 +17,7 @@ with sync_playwright() as p:
        let v=window.MissaoAprenderTest;
        return {all:v.MISSIONS.length,math:v.worldMissions('math').length,review:v.worldMissions('review').length,science:v.worldMissions('science').length};
     }""")
-    assert state == {'all':140,'math':30,'review':10,'science':20},state
+    assert state == {'all':143,'math':33,'review':10,'science':20},state
     go_world(page,'science')
     assert page.locator('.mission-card').count()==20
     for mid in SC:
@@ -45,7 +45,7 @@ with sync_playwright() as p:
         go_world(page,'science')
     assert page.evaluate('window.MissaoAprenderTest.getData().missions["c-borboleta"].stars') >= 1
     go_world(page,'math')
-    assert page.locator('.mission-card').count()==30
+    assert page.locator('.mission-card').count()==33
     for mid in MAT:
         start_mission(page,mid)
         assert page.locator('.curriculum-visual').count()==1

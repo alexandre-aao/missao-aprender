@@ -1,4 +1,4 @@
-// Catálogo pedagógico autoral de 140 missões. IDs estáveis preservam progresso.
+// Catálogo pedagógico autoral de 143 missões. IDs estáveis preservam progresso.
 // Títulos copiados da versão main do jogo; alterações editoriais exigem revisão de código.
 export const MUNDOS_PEDAGOGICOS = Object.freeze({review:'Revisão da pré-escola',math:'Matemática',science:'Ciências',words:'Mundo das Palavras',logic:'Desafios de Lógica',code:'Pequenos Programadores',english:'Inglês Divertido',money:'Pequenos Empreendedores'});
 export const MISSOES_PEDAGOGICAS = Object.freeze([
@@ -773,6 +773,9 @@ export const MISSOES_PEDAGOGICAS = Object.freeze([
   "id": "fin-poupar",
   "world": "money",
   "title": "O cofrinho da meta"
- }
+ },
+ {"id": "dez-caixa", "world": "math", "title": "A primeira caixa de dez", "grade": 1},
+ {"id": "dez-quatorze", "world": "math", "title": "Monte o número 14", "grade": 1},
+ {"id": "dez-pedidos", "world": "math", "title": "Entregas da fábrica", "grade": 1}
 ].map(item=>Object.freeze(item)));
 export const MAPA_MISSOES_PEDAGOGICAS = new Map(MISSOES_PEDAGOGICAS.map(m=>[m.id,m]));

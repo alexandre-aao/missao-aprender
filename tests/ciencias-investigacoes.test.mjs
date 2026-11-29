@@ -34,8 +34,8 @@ function launch(){
 }
 
 test('catálogo ampliado preserva os identificadores das 96 missões de origem',()=>{
- assert.equal(IDS_MISSOES.length,140);
- assert.equal(new Set(IDS_MISSOES).size,140);
+ assert.equal(IDS_MISSOES.length,143);
+ assert.equal(new Set(IDS_MISSOES).size,143);
  for(const id of NEW_IDS)assert.ok(IDS_MISSOES.includes(id),id);
  for(const id of ['c-gravidade','c-dia-noite','c-plantas','c-borboleta','h01','a-m11'])assert.ok(IDS_MISSOES.includes(id),id);
  const {context}=launch();
@@ -153,7 +153,7 @@ test('revisão das clássicas mantém conquistas e IDs no progresso sincronizado
  assert.equal(merged.missions['c-borboleta'].stars,3);
  assert.equal(merged.missions['c-flutua'].stars,2);
  assert.equal(merged.missions['c-maos'].stars,1);
- assert.equal(IDS_MISSOES.length,140);
+ assert.equal(IDS_MISSOES.length,143);
 });
 
 test('sincronização aceita o conjunto ampliado e a mesclagem conserva missões antigas',()=>{
@@ -166,7 +166,7 @@ test('sincronização aceita o conjunto ampliado e a mesclagem conserva missões
  assert.equal(merged.missions['c-maos'].stars,2);
  const all=emptyProgress();
  for(const id of IDS_MISSOES)all.missions[id]={stars:1};
- assert.equal(Object.keys(normalizarEstado(all).missions).length,140);
+ assert.equal(Object.keys(normalizarEstado(all).missions).length,143);
 });
 
 test('uma atualização da nuvem mantém a conclusão visível e informa só estrelas novas',()=>{

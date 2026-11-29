@@ -129,5 +129,16 @@ const money = [
  mission('money','fin-poupar','O cofrinho da meta','Planejar quanto guardar para uma compra futura.','🐷',
   shop('Seu livro custa R$ 6,00. Já guardou R$ 4,00. Quanto falta guardar?', [item('Moeda de 1 real','🪙',100),item('Nota de 2 reais','💵',200),item('Nota de 5 reais','💵',500)],'Conte de quatro até seis.','Guardando mais R$ 2,00, você chega à meta de R$ 6,00.',{total:200,limit:1,tray:'Cofrinho fictício'}))
 ];
-window.MissaoMundos = {worlds,missions:[...words,...logic,...code,...english,...money]};
+const pedido=(goal,prompt,hint,explain)=>({kind:'dezenas',goal,prompt,hint,explain});
+const fabrica=[
+ mission('math','dez-caixa','A primeira caixa de dez','Junte peças até completar uma caixa.','📦',
+  pedido(10,'Coloque dez peças na caixa.','Cada toque acrescenta uma peça. Conte os espaços que faltam.','Dez peças juntas formam uma dezena.')),
+ mission('math','dez-quatorze','Monte o número 14','Use uma caixa cheia e peças soltas.','🧱',
+  pedido(14,'Monte 14 com uma caixa de dez e peças soltas.','Comece com uma caixa. Conte a partir do dez até chegar a quatorze.','Uma dezena e quatro unidades formam 14.')),
+ mission('math','dez-pedidos','Entregas da fábrica','Prepare os pedidos de Lia, Beto e Ana.','🚚',
+  pedido(14,'Lia pediu 14 peças. Prepare a entrega.','Veja quantas dezenas o primeiro algarismo indica.','Lia recebeu uma caixa de dez e quatro peças soltas.'),
+  pedido(41,'Beto pediu 41 peças. Prepare a entrega.','Quantas caixas de dez cabem em quarenta e um?','Beto recebeu quatro caixas de dez e uma peça solta.'),
+  pedido(23,'Ana pediu 23 peças. Como você vai montar o pedido?','Conte primeiro as caixas cheias e depois as peças soltas.','Você montou 23 com duas dezenas e três unidades.'))
+].map(m=>({...m,grade:'1',unit:'numeros',trail:'Fábrica das Dezenas'}));
+window.MissaoMundos = {worlds,fabrica,missions:[...words,...logic,...code,...english,...money]};
 })();

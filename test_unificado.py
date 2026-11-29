@@ -66,14 +66,14 @@ def main():
     desktop.set_content(document())
     assert desktop.locator('.hero h1').inner_text().strip()
     assert desktop.get_by_role('button',name='🚀 Jogar',exact=True).is_visible()
-    assert desktop.evaluate('window.MissaoAprenderTest.MISSIONS.length')==140
+    assert desktop.evaluate('window.MissaoAprenderTest.MISSIONS.length')==143
     desktop.locator('[data-nav="math"]').first.click()
-    assert desktop.locator('.mission-card').count()==30
+    assert desktop.locator('.mission-card').count()==33
     assert desktop.get_by_text('Contando até 20').count()==1
     desktop.locator('[data-unit="geometria"]').click()
     assert desktop.locator('.mission-card').count()==3
     desktop.locator('[data-unit="all"]').click()
-    assert desktop.locator('.mission-card').count()==30
+    assert desktop.locator('.mission-card').count()==33
     screenshot(desktop,'desktop_unificado.png',full_page=True)
     solve_skill(desktop,'h07')
     # Returns to math and changes to review
@@ -133,7 +133,7 @@ def main():
     assert mobile.evaluate('window.innerWidth>=document.documentElement.scrollWidth-2')
     screenshot(mobile,'mobile_exercicio.png',full_page=True)
     assert not errors_mobile,errors_mobile
-    print('PASSOU: 140 missões/atividades, filtro, matemática, pré-escola, ciências, anos 1–6, migração, exportação e mobile')
+    print('PASSOU: 143 missões/atividades, filtro, matemática, pré-escola, ciências, anos 1–6, migração, exportação e mobile')
     browser.close()
 
 if __name__=='__main__':main()

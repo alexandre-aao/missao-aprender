@@ -4,10 +4,10 @@ import {IDS_MISSOES} from '../api/catalogo.js';
 import {MISSOES_PEDAGOGICAS,MAPA_MISSOES_PEDAGOGICAS,MUNDOS_PEDAGOGICOS} from '../api/_catalogo-pedagogico.js';
 import {ACOES_CATALOGO,justificarMudanca,indicadoresPedagogicos} from '../api/_pedagogia-core.js';
 
-test('metadados editoriais correspondem EXATAMENTE aos 140 IDs do jogo',()=>{
- assert.equal(MISSOES_PEDAGOGICAS.length,140);
+test('metadados editoriais correspondem EXATAMENTE aos 143 IDs do jogo',()=>{
+ assert.equal(MISSOES_PEDAGOGICAS.length,143);
  assert.deepEqual(MISSOES_PEDAGOGICAS.map(m=>m.id),IDS_MISSOES);
- assert.equal(MAPA_MISSOES_PEDAGOGICAS.size,140);
+ assert.equal(MAPA_MISSOES_PEDAGOGICAS.size,143);
  for(const m of MISSOES_PEDAGOGICAS){
   assert.ok(MUNDOS_PEDAGOGICOS[m.world],m.id);
   assert.ok(m.title.length>=3,m.id);
@@ -31,7 +31,7 @@ test('resumo diferencia progresso não sincronizado, eventos, domínio e primeir
  assert.equal(r.resumo.pendencias,1);
  assert.equal(r.revisao.length,1);
  assert.equal(r.revisao[0].id,'h01');
- assert.equal(r.missoes.length,140);
+ assert.equal(r.missoes.length,143);
  assert.equal(r.missoes.find(m=>m.id==='h01').oculto,true);
  assert.equal(r.missoes.find(m=>m.id==='h02').oculto,false);
 });

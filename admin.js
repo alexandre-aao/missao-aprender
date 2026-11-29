@@ -325,7 +325,7 @@ async function carregarPedagogia(){
  const btn=$('atualizar-pedagogia');btn.disabled=true;
  try{
   const r=await api('/api/pedagogia?tipo=resumo');
-  if(!Array.isArray(r.missoes)||r.missoes.length!==140||!Array.isArray(r.mundos))
+  if(!Array.isArray(r.missoes)||r.missoes.length!==143||!Array.isArray(r.mundos))
    throw Error('Resposta incompleta do catálogo.');
   pedagogiaState.data=r;pedagogiaState.filtroOffset=0;
   montarIndicadoresPedagogicos(r);renderCatalogo();

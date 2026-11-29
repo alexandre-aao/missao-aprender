@@ -44,6 +44,7 @@ function programSteps(round,commands){
 }
 function create(round){
  return {
+  ...(round.kind==='dezenas'?{boxes:0,pieces:0}:{}),
   selected:[],pairs:[],source:null,open:[],found:[],mismatch:false,
   deck:round.kind==='memory'?shuffled([...round.tiles,...round.tiles]):[],
   pos:round.map?cell(round.map,'S'):null,collected:false,
@@ -53,6 +54,12 @@ function create(round){
 function action(round,state,name,value){
  state.message='';
  const {kind,tiles,goal}=round;
+ if(kind==='dezenas'){
+  const filling=round.goal===10;
+  if(name==='box'&&!filling)state.boxes=adjustCount(state.boxes,value,9);
+  if(name==='piece')state.pieces=adjustCount(state.pieces,value,filling?10:9);
+  if(name==='check')return state.boxes*10+state.pieces===goal?'success':'wrong';
+ }
  if(name==='choose'&&kind==='choose'&&tiles.some(t=>t.id===value))return value===goal?'success':'wrong';
  if(name==='select'&&['collect','shop','order'].includes(kind)&&tiles.some(t=>t.id===value)){
   if(state.selected.includes(value))state.selected=state.selected.filter(id=>id!==value);
@@ -141,6 +148,35 @@ function programBoard(round,state,disabled){
  <div class="exp-tools">${button('run','',state.running?'Executando…':'▶ Testar caminho',{disabled:disabled||!state.commands.length,css:'btn btn-primary'})}
  ${control('reset','','Recomeçar programa',disabled)}</div></div></div>`;
 }
+function adjustCount(count,value,max){
+ if(value==='add')return Math.min(max,count+1);
+ if(value==='remove')return Math.max(0,count-1);
+ return count;
+}
+function factoryHint(round,state){
+ if(round.goal===10)return `Você colocou ${state.pieces} de dez peças. Quantos espaços ainda estão vazios?`;
+ if(state.boxes!==Math.floor(round.goal/10)){
+  const boxes=state.boxes===1?'uma caixa cheia':state.boxes+' caixas cheias';
+  return `Você colocou ${boxes}. Para montar ${round.goal}, de quantas caixas de dez precisa?`;
+ }
+ return 'As caixas estão certas! Conte as peças soltas e compare com o último algarismo do pedido.';
+}
+function factoryBoard(round,state,disabled){
+ const filling=round.goal===10;
+ const dot='<i class="piece"></i>';
+ const crate=count=>`<span class="crate">${dot.repeat(count)}${'<i></i>'.repeat(10-count)}</span>`;
+ const controls=(kind,n,max,label)=>`<div class="factory-tools">
+ ${button(kind,'remove','− '+label,{disabled:disabled||n===0})}
+ ${button(kind,'add','+ '+label,{disabled:disabled||n===max})}</div>`;
+ const boxes=filling?crate(state.pieces):crate(10).repeat(state.boxes);
+ return `<div class="factory"><div><strong>${filling?'Caixa de dez':'Caixas de dez'}</strong>
+ <div class="factory-tray" aria-hidden="true">${boxes}</div>
+ ${filling?'':controls('box',state.boxes,9,'caixa')}</div>
+ <div>${filling?'':`<strong>Peças soltas</strong><div class="factory-tray loose" aria-hidden="true">${dot.repeat(state.pieces)}</div>`}
+ ${controls('piece',state.pieces,filling?10:9,'peça')}</div></div>
+ <p role="status">Você montou <strong>${10*state.boxes+state.pieces}</strong>${filling?' de 10 peças':` · ${state.boxes} ${state.boxes===1?'caixa':'caixas'} e ${state.pieces} ${state.pieces===1?'peça solta':'peças soltas'}`}</p>
+ ${button('check','','Conferir pedido',{disabled,css:'btn btn-primary'})}`;
+}
 function memoryBoard(state,disabled){
  return `<div class="exp-options exp-memory">${state.deck.map((tile,i)=>{
   const found=state.found.includes(i), open=found||state.open.includes(i);
@@ -183,7 +219,8 @@ function selectionBoard(round,state,disabled){
 function render(round,state,resolved){
  const disabled=resolved||state.running;
  let panel;
- if(round.map)panel=programBoard(round,state,disabled);
+ if(round.kind==='dezenas')panel=factoryBoard(round,state,disabled);
+ else if(round.map)panel=programBoard(round,state,disabled);
  else if(round.kind==='memory')panel=memoryBoard(state,disabled);
  else if(['match','mosaic'].includes(round.kind))panel=pairBoard(round,state,disabled);
  else panel=selectionBoard(round,state,disabled);
@@ -203,5 +240,5 @@ function result(round,state){
  const path=round.kind==='program'?state.commands.map(command=>directions[command[0]][2]+(command[1]?' ×2':'')).join('  '):'';
  return `<p>${escape(round.explain)}</p>${path?`<p class="result-path" aria-label="Seu caminho">${path}</p>`:''}`;
 }
-window.MissaoMundos.activity = {create,action,render,programSteps,result};
+window.MissaoMundos.activity = {create,action,render,programSteps,result,factoryHint};
 })();
