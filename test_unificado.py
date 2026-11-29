@@ -64,7 +64,8 @@ def main():
     desktop=browser.new_page(viewport={'width':1310,'height':900},accept_downloads=True)
     errors=[];desktop.on('pageerror',lambda e:errors.append(str(e)))
     desktop.set_content(document())
-    assert desktop.get_by_role('heading',name=re.compile('Uma aventura')).count()==1
+    assert desktop.locator('.hero h1').inner_text().strip()
+    assert desktop.get_by_role('button',name='🚀 Jogar',exact=True).is_visible()
     assert desktop.evaluate('window.MissaoAprenderTest.MISSIONS.length')==140
     desktop.locator('[data-nav="math"]').first.click()
     assert desktop.locator('.mission-card').count()==30

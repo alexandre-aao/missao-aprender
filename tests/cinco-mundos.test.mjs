@@ -130,7 +130,7 @@ test('retoma o passo de alfabetização no perfil correto',()=>{
  game(app,'choose','M');
  app.click({next:'1'});
  const reopened=boot(app.storage);
- assert.match(reopened.html(),/Próxima: Caça às letras/);
+ assert.match(reopened.html(),/<h1>Caça às letras<\/h1>/);
  reopened.click({start:'pal-letras',resume:'1'});
  assert.match(reopened.html(),/Passo 2 de 2/);
  game(reopened,'select','B');

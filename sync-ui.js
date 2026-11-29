@@ -10,7 +10,7 @@ let user=null,profiles=[],active=null,revision=0,busy=false,pending=false,queued
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
 const asJWT=t=>typeof t==='string'&&/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t);
-function header(text){mount.replaceChildren(el('strong','sync-heading','☁️ '+text))}
+function header(text){mount.classList.remove('visitor-status');mount.replaceChildren(el('strong','sync-heading','☁️ '+text))}
 function note(text){const n=el('span','sync-note',text);mount.append(n);return n}
 function button(text,fn,cls='sync-button'){const b=el('button',cls,text);b.type='button';b.addEventListener('click',fn);mount.append(b);return b}
 function anchor(text,url){const a=el('a','sync-link',text);a.href=url;mount.append(a);return a}
@@ -39,7 +39,13 @@ async function api(path,method='GET',payload){
 }
 function resetToVisitor(){active=null;revision=0;pending=false;queued=false;bridge.selectScope(null,bridge.legacyData());}
 function disconnect(){user=null;profiles=[];resetToVisitor();visitorUI()}
-function visitorUI(){header('Progresso salvo neste aparelho');note('Para continuar em outro dispositivo, entre como responsável e escolha o perfil infantil.');anchor('Conta e perfis','./conta.html')}
+function visitorUI(){
+ mount.classList.add('visitor-status');
+ const details=el('details');
+ details.append(el('summary','sync-heading','☁️ Salvo neste aparelho'));
+ mount.replaceChildren(details);
+ details.append(note('Para continuar em outro dispositivo, entre como responsável e escolha o perfil infantil.'),anchor('Conta e perfis','./conta.html'));
+}
 function renderResume(profile){
  header('Seu perfil de aprendizagem');
  button('Continuar como '+profile.apelido,()=>activate(profile.id));

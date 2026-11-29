@@ -337,3 +337,32 @@ a.btn{text-decoration:none}
 .ma-bloqueio-manutencao p{max-width:480px;font-size:16px;line-height:1.55}
 .ma-bloqueio-manutencao a{display:inline-block;margin-top:16px;background:#6455b9;color:#fff;
  border-radius:13px;padding:13px 20px;text-decoration:none;font-weight:800}
+
+.world-scene {position:relative;display:inline-grid;place-items:center;line-height:1}
+.world-scene small {position:absolute;right:-.55em;bottom:-.3em;font-size:.5em;background:white;border-radius:50%;padding:.2em}
+.hero-kids {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);align-items:center;gap:18px}
+.hero-kids .hero-content {max-width:none;padding-right:0}
+.hero-preview {display:flex;align-items:center;justify-content:center;gap:4px;font-size:clamp(25px,4vw,58px)}
+.hero-preview>span {background:#fff4;border-radius:16px;padding:.18em}
+.hero-guide {position:absolute;right:12px;bottom:10px;font-size:28px}
+.world-grid + .home-review {margin-top:14px}
+.sync-ribbon.visitor-status {display:block;padding:0 12px;width:fit-content;max-width:95%;margin-left:auto;background:transparent;border:0;box-shadow:none}
+.visitor-status summary {cursor:pointer;padding:9px;font-size:13px}
+.visitor-status details[open] {background:white;padding:0 12px 10px;border-radius:12px}
+.visitor-status details[open] .sync-note {display:block}
+.program-layout {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.program-controls {display:grid;align-content:start;gap:9px}
+.exp-directions {grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:". up ." "left down right";gap:5px}
+.exp-directions [data-value="U"] {grid-area:up}
+.exp-directions [data-value="D"] {grid-area:down}
+.exp-directions [data-value="L"] {grid-area:left}
+.exp-directions [data-value="R"] {grid-area:right}
+.result-path {font-size:23px;font-weight:bold;color:#493a72;letter-spacing:.12em}
+@media(max-width:700px){
+ .program-layout {grid-template-columns:minmax(0,1fr);gap:8px}
+ .program-map .exp-board {margin-inline:auto}
+ .hero-kids {grid-template-columns:minmax(0,1fr);gap:6px;min-height:0}
+ .hero-preview {grid-row:1;justify-content:flex-start;font-size:25px}
+ .hero-kids h1 {margin-block:8px}
+ .hero-kids p {max-width:none}
+}

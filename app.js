@@ -1038,28 +1038,31 @@ function lastProgress(){
  return (latest&&worldMissions(latest.world).find(m=>!missionDone(m)))||available.find(m=>!missionDone(m))||available[0];
 }
 
+const worldScenes = {math:'🧮', review:'🧩', science:'🌱', words:'📚', logic:'🧩', code:'⭐', english:'💬', money:'🪙'};
+function scene(key, icon){
+ return `<span class="world-scene" aria-hidden="true"><span>${icon}</span><small>${worldScenes[key]||'✨'}</small></span>`;
+}
 function worldCard(key,featured=false,recommended=null){
  const w=WORLDS[key],done=completed(key),all=worldMissions(key).length;
  return `<button type="button" class="world ${w.css}${featured?' home-review':''}" data-nav="${key}" aria-label="Abrir ${escapeHtml(w.name)}">
- ${featured||!w.label?'':`<span class="tag">${w.label}</span>`}<span class="world-icon" aria-hidden="true">${w.icon}</span>
+ ${featured||!w.label?'':`<span class="tag">${w.label}</span>`}<span class="world-icon" aria-hidden="true">${scene(key,w.icon)}</span>
  <strong>${w.name}</strong><p>${key==='math'?`Descubra os números do ${data.grade}º ano`:recommended?`Sugestão: ${escapeHtml(recommended.title)}`:w.subtitle}</p>
  <span class="world-link">${done} de ${all} missões · ${featured?'Abrir revisão':'Explorar'} <span aria-hidden="true">→</span></span></button>`;
 }
 function homeView(){
  const next=lastProgress(),all=currentMissions(),done=all.filter(missionDone).length,pct=Math.round(done/Math.max(1,all.length)*100);
  const recent=latestCompletions().slice(0,3);
- const started=done||numSolved()||readStored(storageScope+'::retomar');
  const review=worldMissions('review').find(m=>!missionDone(m));
- return `${worldCard('review',true,review)}
- <section class="hero hero-kids" aria-label="Boas-vindas">
+ return `<section class="hero hero-kids" aria-label="Boas-vindas">
  <div class="hero-content"><span class="eyebrow">OI, EXPLORADOR! ✨</span>
- <h1>Uma aventura<br>espera por você!</h1>
- <p>Pronto para brincar, pensar e descobrir algo novo?</p>
- <button type="button" class="btn btn-light hero-cta" data-start="${next.id}" data-resume="1">🚀 ${missionDone(next)?'Jogar novamente':started?'Continuar aventura':'Começar: '+escapeHtml(next.title)}</button>
- ${started?`<span class="next-hint">Próxima: ${escapeHtml(next.title)}</span>`:''}</div>
- <span class="hero-mascot" aria-hidden="true">🧑‍🚀</span><span class="hero-planet" aria-hidden="true">🪐</span></section>
+ <h1>${escapeHtml(next.title)}</h1>
+ <p>${escapeHtml(next.desc)}</p>
+ <button type="button" class="btn btn-light hero-cta" data-start="${next.id}" data-resume="1">🚀 ${missionDone(next)?'Jogar novamente':'Jogar'}</button></div>
+ <div class="hero-preview" aria-hidden="true">${next.id==='cod-caminho'?'<span>🤖</span><span>🧱</span><span>⭐</span>':scene(next.world,next.icon)}</div>
+ <span class="hero-guide" aria-hidden="true">🧑‍🚀</span></section>
  <div class="section-heading" id="mundos"><h2>Explore os mundos</h2><button type="button" class="btn btn-ghost" data-nav="adventures">Ver todos</button></div>
  <div class="world-grid home-worlds">${worldCard('math')}${worldCard('science')}${expansion?worldCard('words'):''}${expansion?worldCard('logic'):''}</div>
+ ${worldCard('review',true,review)}
  <section class="home-progress" aria-label="Seu progresso"><span class="home-progress-icon" aria-hidden="true">🌟</span>
  <div class="home-progress-copy"><strong>Olha só quanto você já explorou!</strong>
  <div class="meter" role="progressbar" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${all.length}" aria-label="Missões concluídas"><span style="width:${pct}%"></span></div>
@@ -1184,7 +1187,7 @@ function activityView(){
  <p class="activity-footnote">💜 Você pode tentar de novo. Aprender é uma aventura!</p></div>`;
 }
 function nextMissionFrom(m){const options=worldMissions(m.world);const index=options.findIndex(item=>item.id===m.id);return index>=0?options[index+1]||null:null}
-function resultView(){const m=session.mission,stars=session.stars,upNext=nextMissionFrom(m);return `<div class="activity-shell"><button type="button" class="breadcrumbs" data-nav="${m.world}">← Outras missões</button><section class="result-card"><div class="result-emoji" aria-hidden="true">🧑‍🚀</div><div class="result-confetti" aria-hidden="true">✨ 🌟 ✨</div><h1 tabindex="-1">Missão concluída!</h1><p>Você descobriu algo novo em <strong>${escapeHtml(m.title)}</strong>!</p><div class="result-stars" aria-label="${stars} estrelas conquistadas">${'⭐'.repeat(stars)}</div><p><strong>${session.earnedStars?'+'+session.earnedStars+(session.earnedStars===1?' estrela nova':' estrelas novas'):'Seu recorde de estrelas foi mantido.'}</strong></p><div class="result-buttons">${upNext?`<button type="button" class="btn btn-primary" data-start="${upNext.id}">🚀 Próxima missão: ${escapeHtml(upNext.title)}</button>`:""}<button type="button" class="btn btn-ghost" data-start="${m.id}">🔄 Jogar novamente</button><button type="button" class="btn btn-ghost" data-nav="home">Voltar ao início</button></div></section></div>`;}
+function resultView(){const m=session.mission,stars=session.stars,upNext=nextMissionFrom(m);return `<div class="activity-shell"><button type="button" class="breadcrumbs" data-nav="${m.world}">← Outras missões</button><section class="result-card"><div class="result-emoji" aria-hidden="true">🧑‍🚀</div><div class="result-confetti" aria-hidden="true">✨ 🌟 ✨</div><h1 tabindex="-1">Missão concluída!</h1>${m.type==='interactive'?interactive.result(m.rounds.at(-1),session.game):`<p>Você descobriu algo novo em <strong>${escapeHtml(m.title)}</strong>!</p>`}<div class="result-stars" aria-label="${stars} estrelas conquistadas">${'⭐'.repeat(stars)}</div><p><strong>${session.earnedStars?'+'+session.earnedStars+(session.earnedStars===1?' estrela nova':' estrelas novas'):'Seu recorde de estrelas foi mantido.'}</strong></p><div class="result-buttons">${upNext?`<button type="button" class="btn btn-primary" data-start="${upNext.id}">🚀 Próxima missão: ${escapeHtml(upNext.title)}</button>`:""}<button type="button" class="btn btn-ghost" data-start="${m.id}">🔄 Jogar novamente</button><button type="button" class="btn btn-ghost" data-nav="home">Voltar ao início</button></div></section></div>`;}
 function badges(){const done=MISSIONS.filter(m=>missionDone(m)),completions=done.length;return [
  {icon:'🌟',title:'Primeira estrela',desc:'Concluir sua primeira missão',ok:completions>0},
  {icon:'🔢',title:'Amigo dos números',desc:'Concluir uma missão de matemática',ok:MISSIONS.filter(m=>m.world==='math').some(m=>missionDone(m))},
