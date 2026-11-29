@@ -72,7 +72,7 @@ const code = [
  mission('code','cod-setas','O robô segue setas','Criar uma sequência curta de comandos.','🤖',
   program('Use duas setas para chegar à estrela.',['S.G'],2,'A estrela fica duas casas à direita.','Cada seta move o robô uma casa.')),
  mission('code','cod-caminho','Rota até a estrela','Planejar uma rota que contorna uma parede.','⭐',
-  program('Planeje o caminho que contorna a parede.',['S#G','...'],5,'Desça antes de seguir para a direita.','O robô passou por baixo da parede.')),
+  program('Leve o robô até a estrela.',['S#G','...'],5,'Desça antes de seguir para a direita.','Você guiou o robô por baixo da parede!')),
  mission('code','cod-ordem','Comandos em ordem','Montar instruções na ordem que o caminho exige.','↕️',
   program('A ordem das setas muda o caminho.',['S..','##.','..G'],4,'Vá primeiro até o fim da fileira de cima.','Seguir antes de descer evita a parede.')),
  mission('code','cod-corrigir','Conserte o comando','Depurar uma sequência com uma seta incorreta.','🔧',

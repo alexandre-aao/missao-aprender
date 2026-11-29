@@ -134,12 +134,12 @@ function programBoard(round,state,disabled){
   const name=directions[command[0]][3]+(command[1]?' duas vezes':'');
   return button('remove',i,`<span aria-hidden="true">${directions[command[0]][2]}${command[1]?' ×2':''}</span><span class="sr-only">Retirar ${i+1}: ${name}</span>`,{disabled,css:`exp-block${state.frame===i?' current':''}`});
  }).join('');
- return `${board(round,state)}<p><strong>Seus blocos</strong> · ${state.commands.length} de ${round.max}</p>
+ return `<div class="program-layout"><div class="program-map">${board(round,state)}</div><div class="program-controls"><strong>Use até ${round.max} ${round.repeat?'blocos':'setas'}</strong>
  <div class="exp-queue" aria-label="Sequência de comandos">${commands||'<span>Toque nas setas para montar o caminho.</span>'}</div>
  ${round.repeat?button('repeat','','🔁 Repetir 2 vezes',{disabled,pressed:state.repeat,css:'btn btn-ghost'}):''}
  <div class="exp-directions">${arrows}</div>
- <div class="exp-tools">${button('run','',state.running?'Executando…':'▶ Executar',{disabled:disabled||!state.commands.length,css:'btn btn-primary'})}
- ${control('reset','','Recomeçar programa',disabled)}</div>`;
+ <div class="exp-tools">${button('run','',state.running?'Executando…':'▶ Testar caminho',{disabled:disabled||!state.commands.length,css:'btn btn-primary'})}
+ ${control('reset','','Recomeçar programa',disabled)}</div></div></div>`;
 }
 function memoryBoard(state,disabled){
  return `<div class="exp-options exp-memory">${state.deck.map((tile,i)=>{
@@ -199,5 +199,9 @@ function render(round,state,resolved){
  ${resolved?'':control('hint','','💡 Quero uma dica',state.running)}
  </div>`;
 }
-window.MissaoMundos.activity = {create,action,render,programSteps};
+function result(round,state){
+ const path=round.kind==='program'?state.commands.map(command=>directions[command[0]][2]+(command[1]?' ×2':'')).join('  '):'';
+ return `<p>${escape(round.explain)}</p>${path?`<p class="result-path" aria-label="Seu caminho">${path}</p>`:''}`;
+}
+window.MissaoMundos.activity = {create,action,render,programSteps,result};
 })();
