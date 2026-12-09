@@ -7,9 +7,11 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from test_unificado import launch_chromium
 root=Path(__file__).resolve().parents[1]
 html=(root/'admin.html').read_text()
-html=html.replace('<link rel="stylesheet" href="./admin.css">','')
+stylesheets=('style.css','conta.css','admin.css')
+for stylesheet in stylesheets:
+ html=html.replace(f'<link rel="stylesheet" href="./{stylesheet}">','')
 html=html.replace('<script type="module" src="./admin.js"></script>','')
-styles=(root/'admin.css').read_text()
+styles=''.join((root/stylesheet).read_text() for stylesheet in stylesheets)
 html=html.replace('</head>','<style>'+styles+'</style></head>')
 script=(root/'admin.js').read_text().replace(
  "import { createAuthClient } from '@neondatabase/auth';",

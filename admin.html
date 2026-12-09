@@ -3,16 +3,17 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
- <meta name="theme-color" content="#231b37">
+ <meta name="theme-color" content="#fcfaf4">
  <meta name="robots" content="noindex,nofollow">
  <meta name="description" content="Administração privada de famílias e perfis do Missão Aprender.">
  <title>Central de Administração | Missão Aprender</title>
+ <link rel="stylesheet" href="./style.css">
+ <link rel="stylesheet" href="./conta.css">
  <link rel="stylesheet" href="./admin.css">
  <script type="module" src="./admin.js"></script>
 </head>
 <body class="admin-shell">
  <svg class="admin-icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-  <symbol id="icone-rocket" viewBox="0 0 24 24"><path d="M12 17l-5-5m5 5c4 0 8-4 9-14-10 1-14 5-14 9m5 5-1 4 5-2 1-4M7 12l-4 1 2-5 4-1m-4 9-2 5 5-2"/><circle cx="15" cy="9" r="2"/></symbol>
   <symbol id="icone-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></symbol>
   <symbol id="icone-family" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2zm13-16a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v2h-3"/></symbol>
   <symbol id="icone-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></symbol>
@@ -30,7 +31,10 @@
  <div class="admin-layout">
   <aside class="admin-sidebar">
    <div class="admin-sidebar-top">
-    <a href="./admin.html" class="admin-brand"><span><svg aria-hidden="true"><use href="#icone-rocket"></use></svg></span><strong>missão<br>aprender</strong></a>
+    <a href="./admin.html" class="brand admin-brand">
+     <span class="brand-mark" aria-hidden="true">🚀</span>
+     <span><strong>missão<span>aprender</span></strong><small>Pequenas descobertas, grandes ideias</small></span>
+    </a>
     <button id="admin-menu-toggle" type="button" class="admin-menu-toggle" aria-controls="admin-navigation" aria-expanded="false" hidden><svg aria-hidden="true"><use href="#icone-menu"></use></svg> Menu</button>
    </div>
    <nav id="admin-navigation" class="admin-navigation" aria-label="Módulos da gestão" hidden>
@@ -56,7 +60,7 @@
   </aside>
   <div class="admin-workspace">
    <header class="admin-topbar">
-    <strong>Painel de gestão</strong>
+    <div class="top-title"><small>MISSÃO APRENDER</small><strong>Painel de gestão</strong></div>
     <div class="admin-top-links">
      <a href="./index.html" class="admin-outline"><svg aria-hidden="true"><use href="#icone-external"></use></svg> Ver site</a>
      <a href="./conta.html" class="admin-primary"><svg aria-hidden="true"><use href="#icone-person"></use></svg> Minha conta</a>
@@ -68,9 +72,12 @@
     <section id="admin-app" hidden aria-label="Gerenciamento administrativo">
      <div id="admin-feedback" role="status" aria-live="polite" class="admin-feedback" hidden></div>
      <section id="painel-visao" aria-labelledby="titulo-visao">
-      <header class="admin-section-heading">
-       <h1 id="titulo-visao" tabindex="-1">Visão geral</h1>
-       <p>Acompanhe os principais números do Missão Aprender e acesse as tarefas mais comuns da gestão.</p>
+      <header class="admin-section-heading account-banner admin-overview-banner">
+       <span class="account-rocket" aria-hidden="true">🛡️</span>
+       <div>
+        <h1 id="titulo-visao" tabindex="-1">Visão geral</h1>
+        <p>Acompanhe os principais números do Missão Aprender e acesse as tarefas mais comuns da gestão.</p>
+       </div>
       </header>
       <div class="admin-summary admin-overview-summary" aria-label="Resumo do aplicativo">
        <div><span><svg aria-hidden="true"><use href="#icone-family"></use></svg> Contas de responsáveis</span><strong id="total-familias">—</strong></div>
