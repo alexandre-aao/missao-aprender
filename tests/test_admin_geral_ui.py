@@ -6,11 +6,9 @@ from test_unificado import launch_chromium
 
 root=Path(__file__).resolve().parents[1]
 html=(root/'admin.html').read_text()
-html=html.replace('<link rel="stylesheet" href="./style.css">','')
-html=html.replace('<link rel="stylesheet" href="./conta.css">','')
 html=html.replace('<link rel="stylesheet" href="./admin.css">','')
 html=html.replace('<script type="module" src="./admin.js"></script>','')
-styles=(root/'style.css').read_text()+(root/'conta.css').read_text()+(root/'admin.css').read_text()
+styles=(root/'admin.css').read_text()
 html=html.replace('</head>','<style>'+styles+'</style></head>')
 script=(root/'admin.js').read_text()
 script=script.replace("import { createAuthClient } from '@neondatabase/auth';",'const createAuthClient = () => window.mockAuth;')
@@ -78,6 +76,18 @@ with sync_playwright() as pw:
   page.locator('#admin-app').wait_for(state='visible')
   assert page.locator('#total-familias').inner_text()=='2'
   assert page.locator('#total-criancas').inner_text()=='2'
+  assert page.locator('#aba-visao').get_attribute('aria-current')=='page'
+  assert page.locator('#painel-familias').is_hidden()
+  page.get_by_role('button',name='Buscar uma família',exact=False).click()
+  assert page.locator('#painel-visao').is_hidden()
+  assert page.locator('#painel-familias h1').evaluate('(heading) => heading === document.activeElement')
+  page.locator('#busca-familias').fill('Responsável Teste')
+  page.locator('#form-buscar-familias button').click()
+  page.locator('#familias-pagina').get_by_text('Exibindo 1–1 de 1').wait_for()
+  if width<821: page.locator('#admin-menu-toggle').click()
+  page.locator('#aba-visao').click()
+  assert page.locator('#total-familias').inner_text()=='2'
+  page.get_by_role('button',name='Buscar uma família',exact=False).click()
   page.locator('#lista-familias article').filter(has_text='Responsável Teste').get_by_role('button',name='Ver ficha').click()
   page.locator('#ficha-dialog').wait_for(state='visible')
   page.locator('#ficha-conteudo').get_by_text('Foguetinho',exact=False).wait_for()
@@ -86,12 +96,14 @@ with sync_playwright() as pw:
   page.once('dialog',lambda d:d.accept())
   page.get_by_role('button',name='Confirmar suspensão').click()
   page.get_by_text('Acesso familiar suspenso.',exact=True).wait_for()
+  if width<821: page.locator('#admin-menu-toggle').click()
   page.locator('#aba-criancas').click()
   page.locator('#lista-criancas article').filter(has_text='Foguetinho').get_by_role('button',name='Ver ficha').click()
   page.locator('#ficha-conteudo [name=apelido]').fill('Explorador')
   page.locator('#ficha-conteudo [name=motivo]').fill('Corrigir apelido a pedido do responsável')
   page.get_by_role('button',name='Salvar correção').click()
   page.get_by_text('Explorador',exact=False).first.wait_for()
+  if width<821: page.locator('#admin-menu-toggle').click()
   page.locator('#aba-auditoria').click()
   page.locator('#lista-auditoria').get_by_text('Justificativa:',exact=False).first.wait_for()
   assert not errors,errors
@@ -106,6 +118,7 @@ with sync_playwright() as pw:
  page.add_script_tag(type='module',content=script)
  page.locator('#admin-negado').wait_for(state='visible')
  assert page.locator('#admin-app').is_hidden()
+ assert page.locator('#admin-navigation').is_hidden()
  print('OK admin geral acesso negado para responsável comum')
  page.close()
  browser.close()

@@ -3,51 +3,98 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
- <meta name="theme-color" content="#fcfaf4">
+ <meta name="theme-color" content="#231b37">
  <meta name="robots" content="noindex,nofollow">
  <meta name="description" content="Administração privada de famílias e perfis do Missão Aprender.">
  <title>Central de Administração | Missão Aprender</title>
- <link rel="stylesheet" href="./style.css">
- <link rel="stylesheet" href="./conta.css">
  <link rel="stylesheet" href="./admin.css">
  <script type="module" src="./admin.js"></script>
 </head>
 <body class="admin-shell">
- <div class="app-shell">
-  <aside class="sidebar">
-   <div class="brand"><div class="brand-mark">🚀</div><div><strong>missão<span>aprender</span></strong><small>Pequenas descobertas, grandes ideias</small></div></div>
-   <nav aria-label="Navegação" class="side-nav account-nav">
-    <a href="./index.html" class="nav-button"><span aria-hidden="true">🏠</span><span class="nav-label">Missões</span></a>
-    <a href="./conta.html" class="nav-button"><span aria-hidden="true">👪</span><span class="nav-label">Minha família</span></a>
-    <a href="./admin.html" aria-current="page" class="nav-button active"><span aria-hidden="true">🛡️</span><span class="nav-label">Administração</span></a>
+ <svg class="admin-icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="icone-rocket" viewBox="0 0 24 24"><path d="M12 17l-5-5m5 5c4 0 8-4 9-14-10 1-14 5-14 9m5 5-1 4 5-2 1-4M7 12l-4 1 2-5 4-1m-4 9-2 5 5-2"/><circle cx="15" cy="9" r="2"/></symbol>
+  <symbol id="icone-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM9 20v-7h6v7"/></symbol>
+  <symbol id="icone-family" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2zm13-16a3 3 0 0 1 0 6m1 3a5 5 0 0 1 4 5v2h-3"/></symbol>
+  <symbol id="icone-person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></symbol>
+  <symbol id="icone-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-3-10-2v15c4-1 7 0 10 2 3-2 6-3 10-2V4c-4-1-7 0-10 2zm0 0v15"/></symbol>
+  <symbol id="icone-chart" viewBox="0 0 24 24"><path d="M5 20v-5m7 5V9m7 11V4"/></symbol>
+  <symbol id="icone-request" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h3m-3 4h6m-6 4h6"/></symbol>
+  <symbol id="icone-operation" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2" fill="var(--icon-surface,white)"/><circle cx="16" cy="12" r="2" fill="var(--icon-surface,white)"/><circle cx="10" cy="18" r="2" fill="var(--icon-surface,white)"/></symbol>
+  <symbol id="icone-shield" viewBox="0 0 24 24"><path d="M12 2c3 2 6 3 9 4v5c0 6-4 9-9 11-5-2-9-5-9-11V6c3-1 6-2 9-4zm-4 10 3 3 5-6"/></symbol>
+  <symbol id="icone-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/></symbol>
+  <symbol id="icone-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></symbol>
+  <symbol id="icone-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="icone-external" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7-9 9m9 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h5"/></symbol>
+  <symbol id="icone-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+ </svg>
+ <div class="admin-layout">
+  <aside class="admin-sidebar">
+   <div class="admin-sidebar-top">
+    <a href="./admin.html" class="admin-brand"><span><svg aria-hidden="true"><use href="#icone-rocket"></use></svg></span><strong>missão<br>aprender</strong></a>
+    <button id="admin-menu-toggle" type="button" class="admin-menu-toggle" aria-controls="admin-navigation" aria-expanded="false" hidden><svg aria-hidden="true"><use href="#icone-menu"></use></svg> Menu</button>
+   </div>
+   <nav id="admin-navigation" class="admin-navigation" aria-label="Módulos da gestão" hidden>
+    <div class="admin-nav-group">
+     <p>Gestão</p>
+     <button id="aba-visao" type="button" class="admin-tab active" aria-controls="painel-visao" aria-current="page"><svg aria-hidden="true"><use href="#icone-home"></use></svg> Visão geral</button>
+     <button id="aba-familias" type="button" class="admin-tab" aria-controls="painel-familias"><svg aria-hidden="true"><use href="#icone-family"></use></svg> Famílias</button>
+     <button id="aba-criancas" type="button" class="admin-tab" aria-controls="painel-criancas"><svg aria-hidden="true"><use href="#icone-person"></use></svg> Perfis infantis</button>
+     <button id="aba-solicitacoes" type="button" class="admin-tab" aria-controls="painel-solicitacoes"><svg aria-hidden="true"><use href="#icone-request"></use></svg> Solicitações</button>
+    </div>
+    <div class="admin-nav-group">
+     <p>Aprendizagem</p>
+     <button id="aba-catalogo" type="button" class="admin-tab" aria-controls="painel-catalogo"><svg aria-hidden="true"><use href="#icone-book"></use></svg> Catálogo de missões</button>
+     <button id="aba-pedagogia" type="button" class="admin-tab" aria-controls="painel-pedagogia"><svg aria-hidden="true"><use href="#icone-chart"></use></svg> Relatórios pedagógicos</button>
+    </div>
+    <div class="admin-nav-group">
+     <p>Administração</p>
+     <button id="aba-operacao" type="button" class="admin-tab" aria-controls="painel-operacao"><svg aria-hidden="true"><use href="#icone-operation"></use></svg> Operação do site</button>
+     <button id="aba-seguranca" type="button" class="admin-tab" aria-controls="painel-seguranca"><svg aria-hidden="true"><use href="#icone-shield"></use></svg> Segurança e auditoria</button>
+     <button id="aba-auditoria" type="button" class="admin-tab" aria-controls="painel-auditoria"><svg aria-hidden="true"><use href="#icone-history"></use></svg> Histórico de famílias</button>
+    </div>
    </nav>
-   <div class="side-note"><span class="note-orbit">🔒</span><strong>Acesso restrito</strong><p>Somente o Administrador Geral pode consultar os registros de outras famílias.</p></div>
   </aside>
-  <div class="app-main">
-   <header class="topbar"><div class="top-title"><small>MISSÃO APRENDER</small><strong>Central de Administração</strong></div><div class="top-right"><span class="grade-pill">🔐 Privado</span></div></header>
+  <div class="admin-workspace">
+   <header class="admin-topbar">
+    <strong>Painel de gestão</strong>
+    <div class="admin-top-links">
+     <a href="./index.html" class="admin-outline"><svg aria-hidden="true"><use href="#icone-external"></use></svg> Ver site</a>
+     <a href="./conta.html" class="admin-primary"><svg aria-hidden="true"><use href="#icone-person"></use></svg> Minha conta</a>
+    </div>
+   </header>
    <main class="admin-main">
-    <div class="admin-heading"><div><span class="account-kicker">CENTRAL DE ADMINISTRAÇÃO</span><h1>Famílias e crianças</h1><p>Gerencie famílias, perfis infantis, aprendizagem e o catálogo de missões em um só lugar.</p></div><a class="admin-back" href="./conta.html">Minha conta</a></div>
     <div id="admin-carregando" class="admin-notice" role="status">Verificando as permissões de administração…</div>
     <div id="admin-negado" class="admin-notice" role="alert" hidden>Acesso restrito ao Administrador Geral. <a href="./conta.html">Entrar com sua conta</a>.</div>
     <section id="admin-app" hidden aria-label="Gerenciamento administrativo">
      <div id="admin-feedback" role="status" aria-live="polite" class="admin-feedback" hidden></div>
-     <div class="admin-summary" aria-label="Resumo do aplicativo">
-      <div><strong id="total-familias">—</strong><span>Contas adultas</span></div>
-      <div><strong id="total-criancas">—</strong><span>Perfis infantis</span></div>
-      <div><strong>143</strong><span>Missões no catálogo</span></div>
-     </div>
-     <nav class="admin-tabs" aria-label="Módulos da administração">
-      <button id="aba-familias" type="button" class="admin-tab active" aria-pressed="true">👪 Famílias</button>
-      <button id="aba-criancas" type="button" class="admin-tab" aria-pressed="false">🚀 Crianças</button>
-      <button id="aba-pedagogia" type="button" class="admin-tab" aria-pressed="false">📊 Pedagogia</button>
-      <button id="aba-catalogo" type="button" class="admin-tab" aria-pressed="false">📚 Catálogo</button>
-      <button id="aba-operacao" type="button" class="admin-tab" aria-pressed="false">⚙️ Operação</button>
-      <button id="aba-solicitacoes" type="button" class="admin-tab" aria-pressed="false">✉️ Solicitações</button>
-      <button id="aba-seguranca" type="button" class="admin-tab" aria-pressed="false">🛡️ Segurança</button>
-      <button id="aba-auditoria" type="button" class="admin-tab" aria-pressed="false">📋 Histórico</button>
-     </nav>
-     <section id="painel-familias" aria-label="Famílias cadastradas" class="admin-module">
-      <div class="admin-section-heading"><div><h2>Contas de responsáveis</h2><p>Inclui contas que ainda não cadastraram filhos.</p></div></div>
+     <section id="painel-visao" aria-labelledby="titulo-visao">
+      <header class="admin-section-heading">
+       <h1 id="titulo-visao" tabindex="-1">Visão geral</h1>
+       <p>Acompanhe os principais números do Missão Aprender e acesse as tarefas mais comuns da gestão.</p>
+      </header>
+      <div class="admin-summary admin-overview-summary" aria-label="Resumo do aplicativo">
+       <div><span><svg aria-hidden="true"><use href="#icone-family"></use></svg> Contas de responsáveis</span><strong id="total-familias">—</strong></div>
+       <div><span><svg aria-hidden="true"><use href="#icone-person"></use></svg> Perfis infantis</span><strong id="total-criancas">—</strong></div>
+       <div><span><svg aria-hidden="true"><use href="#icone-book"></use></svg> Missões no catálogo</span><strong>143</strong></div>
+      </div>
+      <h2 class="admin-quick-title">Ações rápidas</h2>
+      <div class="admin-quick-list">
+       <button type="button" class="admin-quick-action" data-admin-destino="familias">
+        <span class="admin-quick-icon"><svg aria-hidden="true"><use href="#icone-search"></use></svg></span><span><strong>Buscar uma família</strong><small>Encontre responsáveis pelo nome ou e-mail.</small></span><svg aria-hidden="true"><use href="#icone-arrow"></use></svg>
+       </button>
+       <button type="button" class="admin-quick-action" data-admin-destino="catalogo">
+        <span class="admin-quick-icon"><svg aria-hidden="true"><use href="#icone-book"></use></svg></span><span><strong>Gerenciar missões</strong><small>Ajuste a visibilidade das missões e sinalize conteúdo para revisão.</small></span><svg aria-hidden="true"><use href="#icone-arrow"></use></svg>
+       </button>
+       <button type="button" class="admin-quick-action" data-admin-destino="pedagogia">
+        <span class="admin-quick-icon"><svg aria-hidden="true"><use href="#icone-chart"></use></svg></span><span><strong>Acompanhar aprendizagem</strong><small>Consulte indicadores de participação e desempenho nas missões.</small></span><svg aria-hidden="true"><use href="#icone-arrow"></use></svg>
+       </button>
+       <button type="button" class="admin-quick-action" data-admin-destino="solicitacoes">
+        <span class="admin-quick-icon"><svg aria-hidden="true"><use href="#icone-request"></use></svg></span><span><strong>Ver solicitações</strong><small>Analise e responda aos pedidos enviados pelas famílias.</small></span><svg aria-hidden="true"><use href="#icone-arrow"></use></svg>
+       </button>
+      </div>
+     </section>
+     <section id="painel-familias" aria-label="Famílias cadastradas" class="admin-module" hidden>
+      <header class="admin-section-heading"><h1 tabindex="-1">Famílias</h1><p>Consulte contas de responsáveis e gerencie o acesso das famílias.</p></header>
       <form id="form-buscar-familias" class="admin-search">
        <label>Pesquisar responsável ou e-mail<input id="busca-familias" type="search" maxlength="80" placeholder="Nome ou e-mail"></label>
        <label>Situação<select id="estado-familias"><option value="todos">Todas</option><option value="ativo">Ativas</option><option value="suspenso">Suspensas no aplicativo</option><option value="restrito_neon">Restritas no Neon Auth</option></select></label>
@@ -55,9 +102,10 @@
       </form>
       <div id="lista-familias" class="admin-results" aria-live="polite"></div>
       <div class="admin-pagination"><button id="familias-anterior" type="button">Anterior</button><span id="familias-pagina"></span><button id="familias-proxima" type="button">Próxima</button></div>
+      <p class="admin-footnote">A suspensão bloqueia as APIs familiares e a sincronização. A conta no Neon Auth, a sessão, o progresso salvo e o acesso anônimo às missões públicas são preservados.</p>
      </section>
      <section id="painel-criancas" aria-label="Perfis infantis" class="admin-module" hidden>
-      <div class="admin-section-heading"><div><h2>Todos os perfis infantis</h2><p>Consulte cada criança e o responsável associado, sem abrir o histórico privado das atividades.</p></div></div>
+      <header class="admin-section-heading"><h1 tabindex="-1">Perfis infantis</h1><p>Encontre perfis pelo apelido, responsável ou ano escolar.</p></header>
       <form id="form-buscar-criancas" class="admin-search">
        <label>Pesquisar apelido ou responsável<input id="busca-criancas" type="search" maxlength="80" placeholder="Apelido, nome ou e-mail"></label>
        <label>Ano escolar<select id="ano-criancas"><option value="-1">Todos</option><option value="0">Pré-escola</option><option value="1">1º ano</option><option value="2">2º ano</option><option value="3">3º ano</option><option value="4">4º ano</option><option value="5">5º ano</option><option value="6">6º ano</option></select></label>
@@ -68,40 +116,38 @@
       <div class="admin-pagination"><button id="criancas-anterior" type="button">Anterior</button><span id="criancas-pagina"></span><button id="criancas-proxima" type="button">Próxima</button></div>
      </section>
      <section id="painel-pedagogia" aria-label="Relatórios pedagógicos" class="admin-module" hidden>
-      <div class="admin-section-heading"><div><h2>📊 Acompanhamento pedagógico</h2><p>Dados agregados dos perfis que sincronizaram o progresso. Não incluem uso anônimo nem correspondem a notas escolares.</p></div></div>
+      <header class="admin-section-heading"><h1 tabindex="-1">Relatórios pedagógicos</h1><p>Acompanhe a participação e o desempenho com dados agregados dos perfis que sincronizaram o progresso.</p></header>
       <div class="admin-ped-actions">
        <button type="button" id="atualizar-pedagogia" class="admin-outline">Atualizar indicadores</button>
        <button type="button" id="exportar-pedagogia" class="admin-outline">Exportar CSV agregado</button>
       </div>
       <div id="pedagogia-metricas" class="admin-summary" aria-live="polite"></div>
       <p id="pedagogia-aviso" class="admin-footnote" role="status"></p>
-      <h3 class="admin-subtitle">Participação por mundo</h3>
+      <h2 class="admin-subtitle">Participação por mundo</h2>
       <div id="pedagogia-mundos" class="admin-ped-worlds" aria-live="polite"></div>
-      <h3 class="admin-subtitle">Missões que merecem revisão</h3>
+      <h2 class="admin-subtitle">Missões que merecem revisão</h2>
       <p class="admin-footnote">Sinalizamos missões com pelo menos cinco registros e três erros; isso é uma indicação de conteúdo a observar, não um diagnóstico da criança.</p>
       <div id="pedagogia-revisao" class="admin-results" aria-live="polite"></div>
      </section>
      <section id="painel-catalogo" aria-label="Gestão do catálogo de missões" class="admin-module" hidden>
-      <div class="admin-section-heading"><div><h2>📚 Catálogo das 143 missões</h2><p>Oculte ou reative missões da navegação sem apagar resultados, ou sinalize conteúdo para revisão de código.</p></div></div>
-      <form id="form-catalogo" class="admin-search">
+      <header class="admin-section-heading"><h1 tabindex="-1">Catálogo de missões</h1><p>Gerencie quais missões aparecem no site e sinalize conteúdo para revisão.</p></header>
+      <form id="form-catalogo" class="admin-search admin-catalog-search">
        <label>Buscar missão<input type="search" id="buscar-catalogo" maxlength="80" placeholder="Título ou código"></label>
        <label>Mundo<select id="mundo-catalogo"><option value="todos">Todos os mundos</option><option value="review">Revisão</option><option value="math">Matemática</option><option value="science">Ciências</option><option value="words">Palavras</option><option value="logic">Lógica</option><option value="code">Programação</option><option value="english">Inglês</option><option value="money">Empreendedorismo</option></select></label>
+       <label>Situação<select id="status-catalogo"><option value="todas">Todas</option><option value="visiveis">Visíveis</option><option value="ocultas">Ocultas</option><option value="revisao">A revisar</option></select></label>
        <button type="submit" class="admin-primary">Filtrar</button>
-      </form>
-      <div class="admin-ped-actions">
-       <label class="admin-toggle-filter">Situação<select id="status-catalogo"><option value="todas">Todas</option><option value="visiveis">Visíveis</option><option value="ocultas">Ocultas</option><option value="revisao">A revisar</option></select></label>
        <button id="recarregar-catalogo" type="button" class="admin-outline">Recarregar catálogo</button>
-      </div>
+      </form>
       <div id="catalogo-resultados" class="admin-results" aria-live="polite"></div>
       <div class="admin-pagination"><button id="catalogo-anterior" type="button">Anterior</button><span id="catalogo-pagina"></span><button id="catalogo-proxima" type="button">Próxima</button></div>
-      <h3 class="admin-subtitle">Histórico de alterações do catálogo</h3>
+      <h2 class="admin-subtitle">Histórico de alterações do catálogo</h2>
       <button type="button" id="atualizar-historico-catalogo" class="admin-outline">Consultar histórico</button>
       <div id="historico-catalogo" class="admin-results" aria-live="polite"></div>
       <p class="admin-footnote">Ocultar retira a missão da lista de navegação quando a configuração online é carregada; não remove código distribuído nem histórico armazenado. Se o serviço de configuração estiver indisponível, o catálogo local ainda será exibido. Correções do conteúdo exigem uma versão nova do aplicativo.</p>
      </section>
      <section id="painel-operacao" aria-label="Configurações e manutenção" class="admin-module" hidden>
-      <div class="admin-section-heading"><div><h2>⚙️ Configurações operacionais</h2>
-      <p>Controle os acessos às APIs familiares e a mensagem exibida no aplicativo. Todas as mudanças exigem justificativa e são auditadas.</p></div></div>
+      <header class="admin-section-heading"><h1 tabindex="-1">Operação do site</h1>
+      <p>Defina o modo de funcionamento e o aviso público. Cada alteração exige justificativa e fica registrada na auditoria.</p></header>
       <div id="operacao-atual" class="admin-notice" role="status">Consultando configuração…</div>
       <form id="form-operacao" class="admin-advanced-form">
        <label>Modo de funcionamento
@@ -122,8 +168,8 @@
       <p class="admin-footnote">O Administrador Geral continua com acesso às APIs privadas durante manutenção. A autenticação pelo Neon não é suspensa. O modo de manutenção também sinaliza pausa na interface infantil quando online; atividades já carregadas e cópias offline não podem ser bloqueadas remotamente. O progresso local permanece preservado.</p>
      </section>
      <section id="painel-solicitacoes" aria-label="Central de solicitações" class="admin-module" hidden>
-      <div class="admin-section-heading"><div><h2>✉️ Suporte e direitos de dados</h2>
-       <p>Solicitações enviadas pelos responsáveis sobre suporte, acesso, correção, cópia ou exclusão de dados.</p></div></div>
+      <header class="admin-section-heading"><h1 tabindex="-1">Solicitações</h1>
+       <p>Atenda pedidos de suporte, acesso, correção, cópia ou exclusão de dados enviados por responsáveis.</p></header>
       <div class="admin-ped-actions">
        <label class="admin-toggle-filter">Situação
         <select id="solicitacoes-estado"><option value="todos">Todas</option><option value="aberta">Abertas</option><option value="em_analise">Em análise</option><option value="respondida">Respondidas</option><option value="concluida">Concluídas</option></select>
@@ -135,20 +181,19 @@
       <p class="admin-footnote">Concluir uma solicitação de exclusão NÃO apaga dados automaticamente. Verifique a identidade do responsável, a finalidade e as obrigações legais antes de qualquer procedimento externo. Não solicite senhas ou informações médicas.</p>
      </section>
      <section id="painel-seguranca" aria-label="Segurança e auditoria geral" class="admin-module" hidden>
-      <div class="admin-section-heading"><div><h2>🛡️ Saúde e auditoria</h2>
-      <p>Conectividade do banco e alterações administrativas em famílias, catálogo, operação, exportação e suporte.</p></div></div>
+      <header class="admin-section-heading"><h1 tabindex="-1">Segurança e auditoria</h1>
+      <p>Verifique os serviços e consulte ações administrativas em famílias, catálogo, operação, exportação e suporte.</p></header>
       <div class="admin-ped-actions"><button id="verificar-saude" type="button" class="admin-outline">Verificar serviços</button><button id="atualizar-auditoria-unificada" type="button" class="admin-outline">Atualizar auditoria</button></div>
       <div id="resumo-saude" class="admin-summary" role="status"></div>
       <p class="admin-footnote">Este diagnóstico verifica respostas do servidor e indicadores do banco no momento da consulta. Não substitui monitoramento de erros e logs da Vercel, alertas ou disponibilidade histórica.</p>
-      <h3 class="admin-subtitle">Últimas ações administrativas</h3>
+      <h2 class="admin-subtitle">Últimas ações administrativas</h2>
       <div id="lista-auditoria-unificada" class="admin-results" aria-live="polite"></div>
      </section>
      <section id="painel-auditoria" aria-label="Histórico de alterações" class="admin-module" hidden>
-      <div class="admin-section-heading"><div><h2>Alterações administrativas</h2><p>Justificativas e datas de suspensão, reativação e correção de perfil. Não inclui consultas nem autenticações do Neon.</p></div></div>
+      <header class="admin-section-heading"><h1 tabindex="-1">Histórico de famílias</h1><p>Consulte datas e justificativas de suspensões, reativações de acesso e correções de perfis infantis.</p></header>
       <button id="atualizar-auditoria" class="admin-outline" type="button">Atualizar histórico</button>
       <div id="lista-auditoria" class="admin-results" aria-live="polite"></div>
      </section>
-     <p class="admin-footnote">Suspender bloqueia as APIs familiares e a sincronização do Missão Aprender. Não remove a conta do Neon Auth, não encerra a sessão de login e não impede o uso anônimo das missões públicas. Nenhum progresso é excluído.</p>
     </section>
    </main>
   </div>

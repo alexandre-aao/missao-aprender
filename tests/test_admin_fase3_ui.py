@@ -6,10 +6,9 @@ from test_unificado import launch_chromium
 
 root=Path(__file__).resolve().parents[1]
 html=(root/'admin.html').read_text()
-for css in ['style.css','conta.css','admin.css']:
- html=html.replace('<link rel="stylesheet" href="./'+css+'">','')
+html=html.replace('<link rel="stylesheet" href="./admin.css">','')
 html=html.replace('<script type="module" src="./admin.js"></script>','')
-styles=''.join((root/f).read_text() for f in ['style.css','conta.css','admin.css'])
+styles=(root/'admin.css').read_text()
 html=html.replace('</head>','<style>'+styles+'</style></head>')
 js=(root/'admin.js').read_text().replace("import { createAuthClient } from '@neondatabase/auth';",'const createAuthClient = () => window.mockAuth;')
 js=js.replace('import.meta.env.VITE_NEON_AUTH_URL','"https://neon.invalid/auth"')
@@ -67,6 +66,7 @@ with sync_playwright() as pw:
   page.evaluate(mock)
   page.add_script_tag(type='module',content=js)
   page.locator('#admin-app').wait_for(state='visible')
+  if width<821: page.locator('#admin-menu-toggle').click()
   page.locator('#aba-operacao').click()
   page.locator('#operacao-atual').get_by_text('Modo atual: Normal',exact=False).wait_for()
   page.locator('#operacao-modo').select_option('manutencao')
@@ -75,6 +75,7 @@ with sync_playwright() as pw:
   page.get_by_role('button',name='Salvar configuração global').click()
   page.locator('#operacao-atual').get_by_text('Manutenção',exact=False).wait_for()
   assert page.evaluate('window.globalConfig.modo')=='manutencao'
+  if width<821: page.locator('#admin-menu-toggle').click()
   page.locator('#aba-solicitacoes').click()
   page.locator('#lista-solicitacoes article').first.wait_for()
   page.get_by_role('button',name='Ver solicitação').click()
@@ -84,9 +85,11 @@ with sync_playwright() as pw:
   page.locator('#ficha-conteudo textarea').nth(1).fill('Atendimento de teste do chamado')
   page.get_by_role('button',name='Registrar atendimento').click()
   page.get_by_text('Resposta registrada na auditoria.',exact=True).wait_for()
+  if width<821: page.locator('#admin-menu-toggle').click()
   page.locator('#aba-seguranca').click()
   page.locator('#resumo-saude').get_by_text('Conectado').wait_for()
   page.locator('#lista-auditoria-unificada').get_by_text('Justificativa:',exact=False).first.wait_for()
+  if width<821: page.locator('#admin-menu-toggle').click()
   page.locator('#aba-criancas').click()
   page.locator('#lista-criancas article').first.wait_for()
   page.get_by_role('button',name='Ver ficha').click()

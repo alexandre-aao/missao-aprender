@@ -7,10 +7,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from test_unificado import launch_chromium
 root=Path(__file__).resolve().parents[1]
 html=(root/'admin.html').read_text()
-for entry in ['./style.css','./conta.css','./admin.css']:
- html=html.replace('<link rel="stylesheet" href="'+entry+'">','')
+html=html.replace('<link rel="stylesheet" href="./admin.css">','')
 html=html.replace('<script type="module" src="./admin.js"></script>','')
-styles=''.join((root/f).read_text() for f in ['style.css','conta.css','admin.css'])
+styles=(root/'admin.css').read_text()
 html=html.replace('</head>','<style>'+styles+'</style></head>')
 script=(root/'admin.js').read_text().replace(
  "import { createAuthClient } from '@neondatabase/auth';",
@@ -73,11 +72,12 @@ with sync_playwright() as pw:
   page.evaluate(mock)
   page.add_script_tag(type='module',content=script)
   page.locator('#admin-app').wait_for(state='visible')
-  page.locator('#aba-pedagogia').click()
+  page.get_by_role('button',name='Acompanhar aprendizagem',exact=False).click()
   page.locator('#pedagogia-metricas strong').first.wait_for()
   assert '4' in page.locator('#pedagogia-metricas').inner_text()
   assert 'Ciências' in page.locator('#pedagogia-mundos').inner_text()
   assert 'Por que a bola cai?' in page.locator('#pedagogia-revisao').inner_text()
+  if width<821: page.locator('#admin-menu-toggle').click()
   page.locator('#aba-catalogo').click()
   page.locator('#buscar-catalogo').fill('c-gravidade')
   page.locator('#form-catalogo button[type=submit]').click()

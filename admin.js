@@ -6,7 +6,8 @@ const auth=authURL?createAuthClient(authURL):null;
 const avatars={astronauta:'🚀',robo:'🤖',estrela:'🌟',foguete:'🛸',planeta:'🪐',dinossauro:'🦕'};
 const labels={ativo:'Ativa',suspenso:'Suspensa no aplicativo',restrito_neon:'Restrita no Neon Auth'};
 const pageSize=20;
-const state={aba:'familias',familias:[],criancas:[],totalFamilias:0,totalCriancas:0,
+const modules=['visao','familias','criancas','catalogo','pedagogia','solicitacoes','operacao','seguranca','auditoria'];
+const state={aba:'visao',familias:[],criancas:[],totalFamilias:0,totalCriancas:0,
  offsetFamilias:0,offsetCriancas:0,filtroFamilia:'',carregadoFamilias:false,carregadoCriancas:false};
 const elem=(tag,content,cls)=>{
  const el=document.createElement(tag);
@@ -70,8 +71,9 @@ function renderFamily(){
   const main=elem('div',undefined,'admin-result-main');
   main.append(elem('strong',f.nome||'Responsável sem nome'),elem('small',f.email||'E-mail indisponível'));
   const m=elem('div',undefined,'admin-result-meta');
+  const totalCriancas=Number(f.total_criancas||0);
   m.append(metadado(f.situacao,labels[f.situacao]||'Situação desconhecida'),
-   metadado('',Number(f.total_criancas||0)+' perfil(is) infantil(is)'));
+   metadado('',totalCriancas+(totalCriancas===1?' perfil infantil':' perfis infantis')));
   if(f.administrador)m.append(metadado('','Administrador Geral'));
   main.append(m);
   card.append(main,button('Ver ficha',()=>openFamily(f)));
@@ -97,7 +99,8 @@ async function loadFamilies(){
   const r=await api(query('familias',{busca,estado,offset:String(state.offsetFamilias)}));
   state.familias=r.familias||[];state.totalFamilias=Number(r.total||0);
   state.carregadoFamilias=true;
-  $('total-familias').textContent=state.totalFamilias.toLocaleString('pt-BR');
+  if(!busca&&estado==='todos'&&state.offsetFamilias===0)
+   $('total-familias').textContent=state.totalFamilias.toLocaleString('pt-BR');
   pageControls('familias',state.totalFamilias,state.offsetFamilias);renderFamily();
  }catch(e){informar('Famílias: '+e.message,true);}
 }
@@ -107,7 +110,8 @@ async function loadChildren(){
   const r=await api(query('criancas',{busca,ano,responsavel:state.filtroFamilia,offset:String(state.offsetCriancas)}));
   state.criancas=r.criancas||[];state.totalCriancas=Number(r.total||0);
   state.carregadoCriancas=true;
-  if(!state.filtroFamilia)$('total-criancas').textContent=state.totalCriancas.toLocaleString('pt-BR');
+  if(!busca&&ano==='-1'&&!state.filtroFamilia&&state.offsetCriancas===0)
+   $('total-criancas').textContent=state.totalCriancas.toLocaleString('pt-BR');
   pageControls('criancas',state.totalCriancas,state.offsetCriancas);renderChildren();
  }catch(e){informar('Crianças: '+e.message,true);}
 }
@@ -126,12 +130,22 @@ async function loadAudit(){
   }
  }catch(e){informar('Histórico: '+e.message,true);}
 }
+function setMenu(open){
+ $('admin-menu-toggle').setAttribute('aria-expanded',String(open));
+ $('admin-navigation').toggleAttribute('data-open',open);
+}
 async function switchTab(aba){
  state.aba=aba;
- for(const name of ['familias','criancas','pedagogia','catalogo','operacao','solicitacoes','seguranca','auditoria']){
+ for(const name of modules){
   $('painel-'+name).hidden=aba!==name;
-  const b=$('aba-'+name);b.classList.toggle('active',aba===name);b.setAttribute('aria-pressed',String(aba===name));
+  const b=$('aba-'+name);
+  b.classList.toggle('active',aba===name);
+  if(aba===name)b.setAttribute('aria-current','page');
+  else b.removeAttribute('aria-current');
  }
+ setMenu(false);
+ $('painel-'+aba).querySelector('h1').focus({preventScroll:true});
+ window.scrollTo(0,0);
  informar();
  if(aba==='familias'&&!state.carregadoFamilias)await loadFamilies();
  if(aba==='criancas'&&!state.carregadoCriancas)await loadChildren();
@@ -259,7 +273,19 @@ function openChild(k){
 $('fechar-ficha').onclick=()=>$('ficha-dialog').close();
 $('form-buscar-familias').onsubmit=async ev=>{ev.preventDefault();state.offsetFamilias=0;await loadFamilies();};
 $('form-buscar-criancas').onsubmit=async ev=>{ev.preventDefault();state.offsetCriancas=0;await loadChildren();};
-for(const name of ['familias','criancas','pedagogia','catalogo','operacao','solicitacoes','seguranca','auditoria'])$('aba-'+name).onclick=()=>switchTab(name);
+for(const name of modules)$('aba-'+name).onclick=()=>switchTab(name);
+for(const action of document.querySelectorAll('[data-admin-destino]')){
+ action.onclick=()=>switchTab(action.dataset.adminDestino);
+}
+$('admin-menu-toggle').onclick=()=>{
+ setMenu($('admin-menu-toggle').getAttribute('aria-expanded')==='false');
+};
+$('admin-navigation').addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&$('admin-menu-toggle').getAttribute('aria-expanded')==='true'){
+  setMenu(false);
+  $('admin-menu-toggle').focus();
+ }
+});
 for(const kind of ['familias','criancas']){
  const prop=kind==='familias'?'offsetFamilias':'offsetCriancas';
  const load=kind==='familias'?loadFamilies:loadChildren;
@@ -557,8 +583,11 @@ async function start(){
   if(!session?.data?.user)throw Error('Entre como administrador em Conta e perfis.');
   const permission=await api('/api/admin');
   if(permission.papel!=='administrador')throw Error('Acesso exclusivo do Administrador Geral.');
-  $('admin-carregando').hidden=true;$('admin-app').hidden=false;
   await Promise.all([loadFamilies(),loadChildren()]);
+  $('admin-carregando').hidden=true;
+  $('admin-app').hidden=false;
+  $('admin-navigation').hidden=false;
+  $('admin-menu-toggle').hidden=false;
  }catch(e){
   $('admin-carregando').hidden=true;$('admin-negado').hidden=false;
   $('admin-negado').firstChild.textContent=e.message+' ';
