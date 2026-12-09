@@ -10,6 +10,10 @@ a.btn{text-decoration:none}
 .side-nav .nav-button>span:first-child{font-size:23px}
 .side-nav .nav-button.active{background:#ece8ff;color:#5545b3;box-shadow:inset 3px 0 #7668d7}
 .parent-account{font-size:13px;text-decoration:none;min-height:49px}
+.admin-menu-link{text-decoration:none;color:#5545b3}
+.side-nav .admin-menu-link[hidden]{display:none}
+.admin-menu-link .admin-menu-full{font-size:16px}
+.admin-menu-link .admin-menu-short{display:none}
 .top-title strong{font-size:20px}
 .section-heading h2{font-size:26px}
 .section-heading p,.page-intro p,.world p,.mission-card p,.tip-banner p{font-size:14px;line-height:1.5}
@@ -117,6 +121,10 @@ a.btn{text-decoration:none}
  .sidebar .brand{padding:2px}
  .side-nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible;background:#fff;border-top:1px solid #e6e2f4;box-shadow:0 -9px 25px rgba(42,38,101,.09);padding:8px 11px calc(8px + env(safe-area-inset-bottom,0px))}
  .side-nav.account-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .side-nav:has(.admin-menu-link:not([hidden])){grid-template-columns:repeat(4,minmax(0,1fr))}
+ .side-nav:has(.admin-menu-link:not([hidden])) .nav-label{font-size:13px}
+ .admin-menu-link .admin-menu-full{display:none}
+ .admin-menu-link .admin-menu-short{display:inline}
  .side-nav .nav-button{width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:7px 3px;border-radius:15px;min-height:59px;font-size:12px;text-align:center}
  .side-nav .nav-button>span:first-child{font-size:23px;line-height:1.2}
  .side-nav .nav-button.active{box-shadow:none;background:#eeeaff}

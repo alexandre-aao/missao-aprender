@@ -26,6 +26,7 @@ with sync_playwright() as pl:
   page.add_script_tag(type='module',content=j)
   page.locator('#perfis').wait_for(state='visible')
   page.locator('#painel-admin').wait_for(state='visible')
+  assert page.get_by_role('link',name='Abrir painel de gestão').is_visible()
   assert page.get_by_text('Luis',exact=True).count()==1
   assert page.locator('#admin-perfis').inner_text()=='1'
   page.locator('[name="apelido"]').fill('Foguetinho')

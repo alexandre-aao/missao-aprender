@@ -3,6 +3,8 @@ import { createAuthClient } from '@neondatabase/auth';
 import { emptyProgress,normalizarEstado,mesclarProgressos,hasProgress,profileStorageKey } from './sync-core.js';
 
 const mount=document.getElementById('sync-banner');
+const adminLink=document.getElementById('admin-menu-link');
+let adminCheck=0;
 let bridge=null;
 const base=import.meta.env.VITE_NEON_AUTH_URL;
 const auth=base?createAuthClient(base):null;
@@ -24,8 +26,10 @@ async function bearer(){
  if(!auth)throw Error('Autenticação indisponível.');
  const s=await auth.getSession();
  if(!s?.data?.user||s.data.user.id!==user?.id){disconnect();throw Error('Sessão terminada. Entre novamente na conta.');}
- const r=await auth.token();
- if(asJWT(r?.data?.token))return r.data.token;
+ try{
+  const r=await auth.token();
+  if(asJWT(r?.data?.token))return r.data.token;
+ }catch{/* Sessões antigas podem fornecer o JWT diretamente. */}
  const session=s.data.session||{};
  for(const t of [session.jwt,session.access_token,session.token])if(asJWT(t))return t;
  throw Error('Não foi possível emitir a autorização de acesso.');
@@ -37,8 +41,21 @@ async function api(path,method='GET',payload){
  if(!response.ok){const err=new Error(data.erro||'Serviço de progresso indisponível.');err.status=response.status;throw err}
  return data;
 }
+function hideAdminLink(){
+ adminCheck++;
+ adminLink.hidden=true;
+}
+async function refreshAdminLink(){
+ const check=++adminCheck;
+ try{
+  const result=await api('/api/admin');
+  if(check===adminCheck)adminLink.hidden=result.papel!=='administrador';
+ }catch{
+  if(check===adminCheck)adminLink.hidden=true;
+ }
+}
 function resetToVisitor(){active=null;revision=0;pending=false;queued=false;bridge.selectScope(null,bridge.legacyData());}
-function disconnect(){user=null;profiles=[];resetToVisitor();visitorUI()}
+function disconnect(){user=null;profiles=[];hideAdminLink();resetToVisitor();visitorUI()}
 function visitorUI(){
  mount.classList.add('visitor-status');
  const details=el('details');
@@ -159,6 +176,7 @@ async function init(){
  try{
   const s=await auth.getSession();if(!s?.data?.user){visitorUI();return}
   user={id:s.data.user.id};
+  void refreshAdminLink();
   const data=await api('/api/perfis');profiles=data.perfis||[];
   if(!profiles.length){header('Nenhum perfil infantil cadastrado');anchor('Criar perfil com o responsável','./conta.html');return}
   const remembered=profiles.find(profile=>profile.id===read(rememberedKey()));
@@ -173,6 +191,16 @@ async function init(){
 }
 window.addEventListener('missao-aprender:mission-complete',()=>{if(active){pending=true;if(busy)queued=true;else void upload()}});
 window.addEventListener('online',()=>{if(active&&pending)upload()});
-document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&active){try{await bearer()}catch{disconnect()}}});
+document.addEventListener('visibilitychange',async()=>{
+ if(document.hidden)return;
+ if(active){try{await bearer()}catch{disconnect()}}
+ if(user)void refreshAdminLink();
+});
+window.addEventListener('pagehide',hideAdminLink);
+window.addEventListener('pageshow',event=>{
+ if(!event.persisted)return;
+ if(user)void refreshAdminLink();
+ else void init();
+});
 if(window.MissaoAprenderSyncBridge)init();
 else window.addEventListener('missao-aprender:ready',init,{once:true});

@@ -123,12 +123,21 @@ $('recarregar-solicitacoes-familia').onclick=async()=>{
  catch(e){$('alerta-solicitacoes-familia').textContent=e.message;}
 };
 
+let adminRequest=0;
+function resetAdminAccess(){
+  adminRequest++;
+  $('painel-admin').hidden=true;
+  $('admin-central-link').hidden=true;
+  $('role-info').textContent='Responsável';
+}
 async function loadAdmin(){
-  const admin=$('painel-admin');admin.hidden=true;
+  resetAdminAccess();
+  const request=adminRequest;
   try{
     const result=await api('/api/admin');
-    if(result.papel!=='administrador')return;
-    admin.hidden=false;
+    if(request!==adminRequest||result.papel!=='administrador')return;
+    $('painel-admin').hidden=false;
+    $('admin-central-link').hidden=false;
     $('role-info').textContent='Administrador do sistema';
     for(const id of ['responsaveis','perfis','atividades','grupos','desafios']){
       const element=$('admin-'+id);if(element)element.textContent=Number(result.estatisticas?.[id]||0).toLocaleString('pt-BR');
@@ -141,9 +150,10 @@ async function restore(fromLogin=false){
   let result;try{result=await auth.getSession();}catch{screen('entrar');if(fromLogin)inform('Não foi possível consultar a sessão.');return;}
   if(!result?.data?.user){screen('entrar');if(fromLogin)inform('Entre novamente.');return;}
   $('usuario-logado').textContent=result.data.user.email||'Conta autenticada';
+  const admin=loadAdmin();
   screen('perfis');
   try{await loadProfiles();inform('');}catch(e){profiles=[];renderProfiles();inform(e.message);}
-  await loadAdmin();
+  await admin;
   try{await loadSolicitacoesFamilia();}catch(e){$('alerta-solicitacoes-familia').textContent='Solicitações temporariamente indisponíveis: '+e.message;}
 }
 function showVerification(email){verificationEmail=email;$('verificar-email').textContent=email;$('form-verificar').reset();screen('verificar');}
@@ -169,7 +179,7 @@ $('voltar-entrar').onclick=()=>{screen('entrar');inform('');};
 $('form-cadastrar').onsubmit=async event=>{event.preventDefault();if(!allowSignup){inform('Os cadastros ainda estão fechados.');return;}const f=event.currentTarget;busy(f,true);try{const d=new FormData(f);failed(await auth.signUp.email({name:String(d.get('nome')).trim(),email:String(d.get('email')).trim(),password:String(d.get('senha'))}),'Falha no cadastro.');screen('entrar');inform('Confirme seu e-mail antes de entrar.',true);}catch(e){inform(e.message);}finally{busy(f,false);}};
 $('form-perfil').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;busy(form,true);inform('');try{const d=new FormData(form),id=String(d.get('id')||'');const body={apelido:String(d.get('apelido')||'').trim(),avatar:String(d.get('avatar')||''),ano_escolar:Number(d.get('ano_escolar'))};if(id)body.id=id;else{body.sou_responsavel=d.get('sou_responsavel')==='on';body.aceito_dados=d.get('aceito_dados')==='on';}await api('/api/perfis',id?'PATCH':'POST',body);resetForm();await loadProfiles();inform('Perfil salvo com sucesso!',true);}catch(e){inform(e.message||'Não foi possível salvar o perfil.');}finally{busy(form,false);}};
 $('cancelar-edicao').onclick=resetForm;
-$('sair').onclick=async()=>{try{await auth.signOut();profiles=[];resetForm();renderProfiles();$('painel-admin').hidden=true;screen('entrar');inform('Você saiu da conta.',true);}catch{inform('Não foi possível sair.');}};
+$('sair').onclick=async()=>{try{await auth.signOut();profiles=[];resetForm();renderProfiles();resetAdminAccess();screen('entrar');inform('Você saiu da conta.',true);}catch{inform('Não foi possível sair.');}};
 $('abrir-cadastro').hidden=!allowSignup;
 if(!allowSignup)$('aviso-cadastro').textContent='Novos cadastros serão liberados após as verificações de segurança.';
 if(resetToken){screen('nova-senha');$('form-nova-senha').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;busy(form,true);inform('');try{const d=new FormData(form),pw=String(d.get('senha')||'');if(pw!==String(d.get('confirmacao')||''))throw Error('As senhas não coincidem.');failed(await auth.resetPassword({newPassword:pw,token:resetToken}),'Link inválido.');resetToken=null;screen('entrar');inform('Senha atualizada.',true);}catch(err){inform(err.message);}finally{busy(form,false);}};}else{restore(false);if(resetError)inform('Link expirado. Use a recuperação por código.');}
