@@ -24,6 +24,13 @@ function launch(){
  context.window=context;
  vm.createContext(context);
  vm.runInContext(curriculum,context,{filename:'curriculo.js'});
+ vm.runInContext(read("../src/core/progress.js"),context);
+ vm.runInContext(read("../src/core/journey.js"),context);
+ vm.runInContext(read("../src/ui/atlas.js"),context);
+ vm.runInContext(read("../src/core/rewards.js"),context);
+ vm.runInContext(read("../src/ui/album.js"),context);
+ vm.runInContext(read("../src/ui/family.js"),context);
+ vm.runInContext(read("../src/ui/learning.js"),context);
  vm.runInContext(source,context,{filename:'app.js'});
  const click=dataset=>{
    const button={dataset,id:'',classList:{toggle(){}},setAttribute(){}};
@@ -109,6 +116,21 @@ test('as oito clássicas agora têm hipótese, comparação e imagens próprias'
    assert.ok(m.choices.some(([value])=>value===m.right),id);
    assert.ok(m.explain.length>35,id);
  }
+});
+
+test('a pista adaptativa de ciências aguarda a hipótese e as duas observações',()=>{
+ const {context,click,html}=launch();
+ const id='c-plantas',data=context.MissaoAprenderTest.getData();
+ for(let i=0;i<2;i++)data.records.push({id,firstTry:false,date:new Date().toISOString()});
+ click({start:id});
+ assert.doesNotMatch(html(),/guided-tip/);
+ click({predict:'0'});
+ click({explore:'0'});
+ assert.doesNotMatch(html(),/guided-tip/);
+ click({explore:'1'});
+ assert.match(html(),/guided-tip/);
+ assert.match(html(),/Compare as folhas/);
+ assert.equal(data.records.length,2);
 });
 
 test('as oito clássicas só liberam a pergunta após hipótese e dois testes distintos',()=>{

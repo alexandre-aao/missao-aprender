@@ -3,6 +3,14 @@ import { createAuthClient } from '@neondatabase/auth';
 const $=id=>document.getElementById(id);
 const authURL=import.meta.env.VITE_NEON_AUTH_URL;
 const auth=authURL?createAuthClient(authURL):null;
+function refreshPrivatePage(){
+ document.body.hidden=true;
+ location.reload();
+}
+window.addEventListener('storage',e=>{
+ if(e.key==='missao-aprender:logout')refreshPrivatePage();
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)refreshPrivatePage()});
 const avatars={astronauta:'🚀',robo:'🤖',estrela:'🌟',foguete:'🛸',planeta:'🪐',dinossauro:'🦕'};
 const labels={ativo:'Ativa',suspenso:'Suspensa no aplicativo',restrito_neon:'Restrita no Neon Auth'};
 const pageSize=20;

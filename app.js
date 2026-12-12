@@ -981,11 +981,10 @@ const ICONS=[
 ];
 const $=id=>document.getElementById(id);
 const random=(lo,hi)=>Math.floor(Math.random()*(hi-lo+1))+lo;
-const pick=a=>a[random(0,a.length-1)];
-const shuffle=arr=>{let a=[...arr];for(let i=a.length-1;i>0;i--){let j=random(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
 const escapeHtml=str=>String(str).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function fresh(){return{version:2,grade:'1',missions:{},skills:{},records:[],started:new Date().toISOString(),migrated:{}}}
-function readStored(key){try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):null}catch(e){return null}}
+const progressStore=window.MissaoAprenderProgress;
+const readStored=progressStore.read;
 function load(){
  const existing=readStored(STORAGE_KEY);
  if(existing&&existing.version===2&&existing.missions&&existing.skills&&Array.isArray(existing.records)){
@@ -1004,92 +1003,172 @@ function load(){
    merged.records=[...merged.records,...oldRecords].slice(-3000);
    merged.migrated.matematica=true;
  }
- try{localStorage.setItem(STORAGE_KEY,JSON.stringify(merged))}catch(e){}
+ progressStore.write(STORAGE_KEY,merged);
  return merged;
 }
 let missoesOcultas=new Set();
 let data=load();let storageScope=STORAGE_KEY;let view='home';let session=null;let parentAllowed=false;let gateAnswer=0;let previousView='home';let gravityTimeout=null;
-function save(){try{localStorage.setItem(storageScope,JSON.stringify(data));return true}catch(e){return false}}
+function save(){return progressStore.write(storageScope,data)}
 function getMission(id){return MISSIONS.find(m=>m.id===id&&!missoesOcultas.has(m.id))}
 function worldMissions(world){return MISSIONS.filter(m=>!missoesOcultas.has(m.id)&&m.world===world&&(world!=='math'||(m.grade?m.grade===data.grade:data.grade==='1')))}
 function currentMissions(){return ['math','review','science',...WORLD_ORDER.slice(3)].flatMap(worldMissions)}
 function missionDone(m){return !!data.missions[m.id] || (m.type==='curriculum'&&!!data.skills[m.id]?.mastered)}
 function skillInfo(id){return data.skills[id]||{tries:0,correct:0,streak:0,mastered:false}}
-function skillLevel(id){const p=skillInfo(id),accuracy=p.tries?p.correct/p.tries:0;return p.correct>=10&&accuracy>=.8?3:p.correct>=4&&accuracy>=.7?2:1}
-function generateQuestion(m){return m.type==='curriculum'?CURRICULUM.question(m.skill,skillLevel(m.id)):makeQuestion(m)}
+function generateQuestion(m,rng=Math.random,level=window.MissaoAprenderJourney.adaptation(data,m.id).level){
+ return m.type==='curriculum'?CURRICULUM.question(m.skill,level,rng):makeQuestion(m,rng,level);
+}
+function prepareQuestion(m,marker){
+ const plan=window.MissaoAprenderJourney.adaptation(data,m.id);
+ session.level=marker?.level??plan.level;
+ session.support=marker?.support??plan.support;
+ if(m.type==='interactive'){
+  const round=m.rounds[session.step];
+  session.game=interactive.create(round);
+  if(session.support)session.game.message=round.hint;
+  return;
+ }
+ if(m.world==='science')return;
+ session.seed=marker?.seed??Math.floor(Math.random()*4294967296);
+ session.question=generateQuestion(m,progressStore.randomSource(session.seed),session.level);
+}
 function completed(world){return worldMissions(world).filter(m=>missionDone(m)).length}
 function totalStars(){return Object.values(data.missions).reduce((sum,x)=>sum+(Number(x.stars)||0),0)}
-function numSolved(){return data.records.length}
-function firstTryPercent(){return numSolved()?Math.round(data.records.filter(x=>x.firstTry).length/numSolved()*100):0}
 function latestCompletions(){
  const lastRecord=new Map(data.records.map((record,index)=>[record.id,index]));
  return currentMissions().filter(m=>data.missions[m.id]?.completedAt)
   .sort((a,b)=>data.missions[b.id].completedAt.localeCompare(data.missions[a.id].completedAt)
    ||(lastRecord.get(b.id)??-1)-(lastRecord.get(a.id)??-1));
 }
-function markResume(id,step=0,firstTry=0){
- try{localStorage.setItem(storageScope+'::retomar',JSON.stringify({id,step,firstTry,at:new Date().toISOString()}))}catch{}
-}
+function resumeFor(m){return progressStore.resume(storageScope,m,data.missions[m.id]?.completedAt)}
+function markResume(){return progressStore.checkpoint(storageScope,session)}
 function lastProgress(){
  const available=currentMissions(), marker=readStored(storageScope+'::retomar');
  const active=available.find(m=>m.id===marker?.id);
- if(active&&!(data.missions[active.id]?.completedAt>=marker.at))return active;
+ if(active&&resumeFor(active))return active;
  const latest=latestCompletions()[0];
  return (latest&&worldMissions(latest.world).find(m=>!missionDone(m)))||available.find(m=>!missionDone(m))||available[0];
 }
 
-const worldScenes = {math:'🧮', review:'🧩', science:'🌱', words:'📚', logic:'🧩', code:'⭐', english:'💬', money:'🪙'};
-function scene(key, icon){
- return `<span class="world-scene" aria-hidden="true"><span>${icon}</span><small>${worldScenes[key]||'✨'}</small></span>`;
+const atlas=window.MissaoAprenderAtlas;
+let atlasMode='map';
+function worldInfo(key){
+ const w=WORLDS[key],missions=worldMissions(key);
+ return {key,name:w.name,description:key==='math'?`Descubra os números do ${data.grade}º ano`:w.subtitle,
+  done:missions.filter(missionDone).length,total:missions.length};
 }
-const cardScenes = {
- math: '<span class="ten-frame">' + '<i></i>'.repeat(10) + '</span>',
- review: '<span>🧸</span><b>① ②</b>',
- science: '<span>🌿</span><i>🔍</i>',
- words: '<span>📖</span><b>A B</b>',
- logic: '<b>● ▲ ●</b>',
- code: '<span>🤖</span><b>→</b><i>⭐</i>',
- english: '<span>🎧</span><b>Hello!</b>',
- money: '<span>🛒</span><i>🪙</i>'
-};
 function worldCard(key,featured=false,recommended=null){
- const w=WORLDS[key],done=completed(key),all=worldMissions(key).length;
- return `<button type="button" class="world ${w.css}${featured?' home-review':''}" data-nav="${key}" aria-label="Abrir ${escapeHtml(w.name)}">
- ${featured||!w.label?'':`<span class="tag">${w.label}</span>`}<span class="world-icon card-scene" aria-hidden="true">${cardScenes[key]}</span>
- <strong>${w.name}</strong><p>${key==='math'?`Descubra os números do ${data.grade}º ano`:recommended?`Sugestão: ${escapeHtml(recommended.title)}`:w.subtitle}</p>
- <span class="world-link"><small>${done} de ${all} missões</small> ${featured?'Abrir revisão':'Explorar'} <span aria-hidden="true">→</span></span></button>`;
+ const info=worldInfo(key);
+ if(recommended)info.description='Sugestão: '+recommended.title;
+ return atlas.card(info,featured);
+}
+let journeyWorld='',checkup=null;
+const learning=window.MissaoAprenderLearning;
+const journeyCore=window.MissaoAprenderJourney;
+function assessmentInfo(available){
+ const saved=readStored(storageScope+'::sondagem')?.[data.grade];
+ const results=journeyCore.assessment(data,available,saved);
+ const count=journeyCore.diagnosticItems(available,[],()=>0).length;
+ return {results,count,saved,units:UNITS,grade:data.grade};
+}
+function assessmentView(){
+ const available=currentMissions();
+ if(!checkup||checkup.grade!==data.grade||checkup.items.some(item=>!available.includes(item.mission))){
+  checkup=null;
+  return '<p>A trilha mudou. Comece uma nova sondagem.</p><button class="btn btn-primary" data-nav="journey">Minha jornada</button>';
+ }
+ if(checkup.index<checkup.items.length)return learning.question(checkup,UNITS);
+ return `<section class="assessment-result"><button class="atlas-back" data-nav="journey">← Minha jornada</button>
+  ${learning.summary(assessmentInfo(available),true)}</section>`;
+}
+function handleCheck(btn){
+ const action=btn.dataset.check;
+ if(action==='start'){
+  const available=currentMissions(),previous=assessmentInfo(available).results.map(r=>r.mission);
+  const items=journeyCore.diagnosticItems(available,previous).map(mission=>({mission,q:generateQuestion(mission,Math.random,1)}));
+  if(!items.length)return;
+  checkup={grade:data.grade,items,index:0,answers:[]};
+  navigate('assessment');
+  document.querySelector('.activity-card h2')?.focus?.({preventScroll:true});
+  return;
+ }
+ if(view!=='assessment'||!checkup)return;
+ const {items,index,answers}=checkup;
+ const item=items[index];
+ if(!item)return;
+ const {mission,q}=item;
+ if(action==='listen'||action==='explain'){
+  playSpeech(action==='listen'?q.prompt:q.explain,'pt-BR');
+  return;
+ }
+ if(action==='next'&&answers[index]){
+  checkup.index++;
+  render();
+  window.scrollTo({top:0,behavior:'instant'});
+  document.querySelector('.activity-card h2, .assessment-result .atlas-back')?.focus?.({preventScroll:true});
+  return;
+ }
+ const value=q.options[Number(btn.dataset.option)];
+ if(value===undefined||answers[index])return;
+ answers.push({id:mission.id,value,ok:value===q.answer});
+ if(answers.length===items.length){
+  const key=storageScope+'::sondagem';
+  const saved={date:new Date().toISOString(),answers:answers.map(({id,ok})=>({id,ok}))};
+  progressStore.write(key,{...readStored(key),[data.grade]:saved});
+ }
+ render();
+ revealFeedback();
+}
+function journeyView(){
+ const available=currentMissions(),marker=readStored(storageScope+'::retomar');
+ const active=available.find(m=>m.id===marker?.id&&resumeFor(m));
+ const info=assessmentInfo(available);
+ const map=journeyCore.roadmap(data,available,{results:info.results,
+  active:active?.id,done:missionDone,units:UNITS,topics:SCIENCE_TOPICS
+ });
+ const panels=learning.reviews(map.agenda,WORLDS)+learning.summary(info,false,true);
+ return atlas.journey(map,journeyWorld,missionDone,active&&resumeFor(active),panels);
 }
 function homeView(){
  const next=lastProgress(),all=currentMissions(),done=all.filter(missionDone).length,pct=Math.round(done/Math.max(1,all.length)*100);
+ if(!next)return '<section class="page-intro"><h1>Novas aventuras em breve</h1><p>Não há missões disponíveis agora.</p></section>';
+ const resume=resumeFor(next);
  const recent=latestCompletions().slice(0,3);
  const review=worldMissions('review').find(m=>!missionDone(m));
  return `<section class="hero hero-kids" aria-label="Boas-vindas">
- <div class="hero-content"><span class="eyebrow">OI, EXPLORADOR! ✨</span>
+ <div class="hero-content"><span class="eyebrow">${resume?(resume.step===next.questions?'MISSÃO COMPLETA!':'PASSO '+(resume.step+1)+' DE '+next.questions):'OI, EXPLORADOR! ✨'}</span>
  <h1>${escapeHtml(next.title)}</h1>
  <p>${escapeHtml(next.desc)}</p>
- <button type="button" class="btn btn-light hero-cta" data-start="${next.id}" data-resume="1">🚀 ${missionDone(next)?'Jogar novamente':'Jogar'}</button></div>
- <div class="hero-preview" aria-hidden="true">${next.id==='cod-caminho'?'<span>🤖</span><span>🧱</span><span>⭐</span>':scene(next.world,next.icon)}</div>
- <span class="hero-guide" aria-hidden="true">🧑‍🚀</span></section>
- <div class="section-heading" id="mundos"><h2>Explore os mundos</h2><button type="button" class="btn btn-ghost" data-nav="adventures">Ver todos</button></div>
+ <button type="button" class="btn btn-light hero-cta" data-start="${next.id}" data-resume="1">🚀 ${resume?(resume.step===next.questions?'Ver resultado':'Continuar'):missionDone(next)?'Jogar novamente':'Jogar'}</button>
+ ${resume?`<button type="button" class="restart" data-start="${next.id}">Recomeçar</button>`:''}</div>
+ <img class="space-guide" src="${guideImage()}" alt="" width="600" height="600" fetchpriority="high"></section>
+ ${atlas.goalLink(window.MissaoAprenderJourney.goal(data,all))}
+ <div class="section-heading" id="mundos"><h2>Explore os mundos</h2><button type="button" class="btn btn-ghost" data-nav="adventures">Ver todos (${WORLD_ORDER.length})</button></div>
  <div class="world-grid home-worlds">${worldCard('math')}${worldCard('science')}${expansion?worldCard('words'):''}${expansion?worldCard('logic'):''}</div>
  ${worldCard('review',true,review)}
  <section class="home-progress" aria-label="Seu progresso"><span class="home-progress-icon" aria-hidden="true">🌟</span>
  <div class="home-progress-copy"><strong>Olha só quanto você já explorou!</strong>
  <div class="meter" role="progressbar" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${all.length}" aria-label="Missões concluídas"><span style="width:${pct}%"></span></div>
- <small>${done} de ${all.length} missões concluídas · No seu ritmo</small></div></section>
+ <small>${done} de ${all.length} missões concluídas na sua trilha do ${data.grade}º ano</small></div></section>
  ${recent.length?`<section class="exp-recent"><h2>Conquistas recentes</h2><ul>${recent.map(m=>`<li><span aria-hidden="true">${m.icon}</span> <strong>${escapeHtml(m.title)}</strong> · ${data.missions[m.id].stars} ${data.missions[m.id].stars===1?'estrela':'estrelas'}</li>`).join('')}</ul><button type="button" class="btn btn-ghost" data-nav="awards">Ver conquistas</button></section>`:''}`;
 }
+function dailyPath(){
+ const stops=window.MissaoAprenderJourney.today(data,currentMissions());
+ if(!stops.length)return '';
+ const count=stops.filter(s=>s.done).length;
+ return `<section class="daily-path" aria-label="Trilha de hoje" tabindex="-1">
+ <header><h2>${count===stops.length?'Trilha de hoje completa!':'Trilha de hoje'}</h2><strong>${count} de ${stops.length}</strong></header>
+ <ol>${stops.map(({mission:m,label,done},i)=>`<li><button type="button" data-start="${m.id}" data-resume="1">
+ <span class="stop-number ${done?'complete':''}">${done?'✓':i+1}</span>
+ <span><small>${done?'Concluída':resumeFor(m)?'Continuar':label} · ${escapeHtml(WORLDS[m.world].name)}</small>
+ <strong>${escapeHtml(m.title)}</strong></span></button></li>`).join('')}</ol></section>`;
+}
 function adventuresView(){
- return `<div class="page-intro"><div><span class="eyebrow">SEU MAPA DE DESCOBERTAS</span>
- <h1>Para onde vamos? 🗺️</h1><p>Escolha um mundo para começar. Todas as aventuras podem ser revisitadas!</p></div>
- <span class="page-art" aria-hidden="true">🌈</span></div>
- <div class="world-grid adventures-grid">${WORLD_ORDER.map(key=>worldCard(key)).join('')}</div>
- <div class="tip-banner"><span class="tip-icon" aria-hidden="true">🚀</span><div><strong>Seu ritmo, sua aventura</strong>
- <p>Escolha uma missão, ou volte àquela que você mais gostou.</p></div></div>`;
+ const next=lastProgress(),daily=dailyPath();
+ return atlas.overview(WORLD_ORDER.map(worldInfo),atlasMode,next?.world,totalStars(),Boolean(daily),guideImage())+daily+atlas.goalLink(window.MissaoAprenderJourney.goal(data,currentMissions()));
 }
 function missionCard(m){
  const progress=data.missions[m.id],isDone=missionDone(m),p=m.type==='curriculum'?skillInfo(m.id):null;
- return `<button type="button" class="mission-card ${isDone?'mission-done':''}" data-start="${m.id}">
+ return `<button type="button" data-resume="1" class="mission-card ${isDone?'mission-done':''}" data-start="${m.id}">
  <div class="mission-top"><span class="mission-icon" aria-hidden="true">${m.icon}</span>
  <span class="tag">${isDone?'FEITA ✓':m.type==='curriculum'?'TREINAR':'DESCOBRIR'}</span></div>
  <h3>${escapeHtml(m.title)}</h3><p>${escapeHtml(m.desc)}</p>
@@ -1097,10 +1176,12 @@ function missionCard(m){
  <span class="mission-arrow" aria-hidden="true">→</span></div></button>`;
 }
 function worldView(world){
- const w=WORLDS[world],all=worldMissions(world),done=completed(world);
- const filters=['math','review'].includes(world)?[['all','Todos os assuntos'],...Object.entries(UNITS).map(([k,v])=>[k,`${v.emoji} ${v.label}`])]:[];
+ const w=WORLDS[world],all=worldMissions(world);
+ const filters=all.length&&['math','review'].includes(world)?[['all','Todos os assuntos'],...Object.entries(UNITS).filter(([key])=>all.some(m=>m.unit===key)).map(([k,v])=>[k,`${v.emoji} ${v.label}`])]:[];
  const ms=all.filter(m=>unitFilter==='all'||m.unit===unitFilter);
- const upcoming=all.find(m=>!missionDone(m))||all[0];
+ const marker=readStored(storageScope+'::retomar');
+ const active=ms.find(m=>m.id===marker?.id && resumeFor(m));
+ const upcoming=active||ms.find(m=>!missionDone(m))||ms[0];
  const groups=new Map();
  for(const m of ms){const key=m.trail|| (world==='science'?(m.topic||'materiais'):(m.unit&&UNITS[m.unit]?m.unit:'jogos'));
  if(!groups.has(key))groups.set(key,{label:m.trail||(world==='science'?(SCIENCE_TOPICS[key]||'🔬 Descobertas'):key==='jogos'?'🎮 Missões especiais':`${UNITS[key].emoji} ${UNITS[key].label}`),items:[]});
@@ -1109,48 +1190,60 @@ function worldView(world){
  const sections=ordered.map((g,i)=>`<details class="mission-section" ${unitFilter!=='all'||i===0?'open':''}>
  <summary><span>${g.label}</span><span class="section-counter">${g.items.length} ${g.items.length===1?'missão':'missões'} <span aria-hidden="true">⌄</span></span></summary>
  <div class="mission-grid">${g.items.map(missionCard).join('')}</div></details>`).join('');
- return `<div class="page-intro"><div><span class="eyebrow">${world==='math'?data.grade+'º ANO':world==='review'?'PRÉ-ESCOLA':world==='science'?'EXPERIÊNCIAS':'MISSÕES'}</span>
- <h1>${w.name}</h1><p>${world==='math'?'Escolha um assunto e descubra o que você já sabe!':w.detail}</p></div>
- <span class="page-art" aria-hidden="true">${w.icon}</span></div>
- <div class="progress-summary"><strong>${done} de ${all.length} missões</strong>
- <div class="meter" role="progressbar" aria-label="Missões concluídas nesta trilha" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${done}"><span style="width:${done/Math.max(1,all.length)*100}%"></span></div>
- <small>Você consegue! 🌱</small></div>
- ${upcoming?`<div class="featured-mission"><div class="featured-symbol" aria-hidden="true">${upcoming.icon}</div><div class="featured-copy">
- <span class="eyebrow">${missionDone(upcoming)?'SUA MISSÃO FAVORITA':'SUA PRÓXIMA MISSÃO'}</span><strong>${escapeHtml(upcoming.title)}</strong>
- <p>Um novo passo da sua aventura.</p></div><button type="button" class="btn btn-primary" data-start="${upcoming.id}">${missionDone(upcoming)?'Jogar de novo':'Jogar agora'} →</button></div>`:''}
+ return `${atlas.header(worldInfo(world),world==='math'?'Conte, compare e resolva desafios com números.':w.detail,atlasMode)}
+ ${upcoming?atlas.spotlight(upcoming,active?resumeFor(active):null,missionDone(upcoming)):''}
  ${filters.length?`<div class="filter-heading"><h2>Escolha um assunto</h2><p>Toque em um tema ou abra uma trilha abaixo.</p></div>
  <div class="unit-filters" role="group" aria-label="Escolher assunto">${filters.map(([key,name])=>`<button type="button" class="unit-filter ${key===unitFilter?'active':''}" aria-pressed="${key===unitFilter}" data-unit="${key}">${name}</button>`).join('')}</div>`:''}
  <div class="mission-sections">${sections||'<p class="empty">Ainda não há missões neste assunto.</p>'}</div>
  ${world==='science'?'<div class="tip-banner"><span class="tip-icon">🧪</span><div><strong>Olhe, teste e descubra!</strong><p>As experiências são ilustrações para aprender. Converse sobre elas com um adulto.</p></div></div>':''}`;
 }
+function makeQuestion(m,rng=Math.random,level=3){
+ const limit=[5,8,10][level-1];
+ const random=(lo,hi)=>Math.floor(rng()*(hi-lo+1))+lo;
+ const pick=a=>a[random(0,a.length-1)];
+const shuffle=arr=>{let a=[...arr];for(let i=a.length-1;i>0;i--){let j=random(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
 function choices(answer,limit){const s=new Set([Number(answer)]);for(let off of shuffle([-3,-2,-1,1,2,3,4,-4,5])){if(s.size===3)break;let n=Number(answer)+off;if(n>=0&&n<=limit)s.add(n)}for(let i=0;s.size<3&&i<=limit;i++)s.add(i);return shuffle([...s].slice(0,3).map(String))}
-function makeQuestion(m){const [icon,singular,plural]=pick(ICONS);const howMany=['peixes','morangos','biscoitos','carrinhos'].includes(plural)?'Quantos':'Quantas';let n=0,a=0,b=0,text='',hint='',answer='',parts=[],answers=[];
+ const [icon,singular,plural]=pick(ICONS);const howMany=['peixes','morangos','biscoitos','carrinhos'].includes(plural)?'Quantos':'Quantas';let n=0,a=0,b=0,text='',hint='',answer='',parts=[],answers=[];
  if(m.type==='count'||m.type==='preschool'){
-   n=random(1,m.type==='preschool'?5:10);text=`${howMany} ${plural} você vê?`;hint=`Há ${n} ${n===1?singular:plural} ao todo.`;answer=String(n);parts=[{icon,n}];answers=choices(n,m.type==='preschool'?8:13);
+   n=random(1,m.type==='preschool'?[3,4,5][level-1]:limit);text=`${howMany} ${plural} você vê?`;hint=`Há ${n} ${n===1?singular:plural} ao todo.`;answer=String(n);parts=[{icon,n}];answers=choices(n,m.type==='preschool'?8:13);
  }else if(m.type==='sum'){
-   a=random(1,5);b=random(1,10-a);n=a+b;text=`Junte os dois grupos. ${howMany} ${plural} teremos?`;hint=`Primeiro conte ${a}. Depois conte mais ${b}. No total são ${n}.`;answer=String(n);parts=[{icon,n:a},{icon,n:b}];answers=choices(n,13);
+   a=random(1,Math.min(5,limit-1));b=random(1,limit-a);n=a+b;text=`Junte os dois grupos. ${howMany} ${plural} teremos?`;hint=`Primeiro conte ${a}. Depois conte mais ${b}. No total são ${n}.`;answer=String(n);parts=[{icon,n:a},{icon,n:b}];answers=choices(n,13);
  }else if(m.type==='compare'){
-   a=random(1,9);b=random(1,9);if(a===b)b=a===9?10:a+1;text=`Qual grupo tem mais ${plural}?`;answer=a>b?'A':'B';hint=`O grupo A tem ${a} e o B tem ${b}. ${a>b?'A tem mais!':'B tem mais!'}`;parts=[{icon,n:a},{icon,n:b}];answers=['A','B'];
+   a=random(1,limit-1);b=random(1,limit-1);if(a===b)b=a+1;text=`Qual grupo tem mais ${plural}?`;answer=a>b?'A':'B';hint=`O grupo A tem ${a} e o B tem ${b}. ${a>b?'A tem mais!':'B tem mais!'}`;parts=[{icon,n:a},{icon,n:b}];answers=['A','B'];
  }
  return{text,hint,answer,parts,answers,icon,singular};
 }
-function objectTokens(group,n){return `<div class="object-list">${Array.from({length:n},(_,i)=>`<button type="button" class="object-token ${session.marked.has(`${group}-${i}`)?'marked':''}" data-object="${group}-${i}" aria-label="Marcar ${session.question.singular} ${i+1}" aria-pressed="${session.marked.has(`${group}-${i}`)}">${session.question.parts[group].icon}</button>`).join('')}</div>`}
+function objectTokens(group,n){return `<div class="object-list">${Array.from({length:n},(_,i)=>`<button type="button" class="object-token ${session.marked.has(`${group}-${i}`)?'marked':''}" data-object="${group}-${i}" aria-label="Marcar ${session.question.singular} ${i+1}${session.question.parts.length>1?group===0?' do grupo A':' do grupo B':''}" aria-pressed="${session.marked.has(`${group}-${i}`)}">${session.question.parts[group].icon}</button>`).join('')}</div>`}
 function questionBoard(m,q){if(m.type==='compare')return `<div class="object-board compare-board"><div class="compare-box"><strong>GRUPO A</strong>${objectTokens(0,q.parts[0].n)}</div><div class="compare-box"><strong>GRUPO B</strong>${objectTokens(1,q.parts[1].n)}</div></div>`;
  if(m.type==='sum')return `<div class="object-board math-display">${objectTokens(0,q.parts[0].n)}<span class="math-sign">+</span>${objectTokens(1,q.parts[1].n)}<span class="math-sign">= ?</span></div>`;
  return `<div class="object-board">${objectTokens(0,q.parts[0].n)}</div>`;
 }
 function choiceButtons(q){return `<div class="choice-grid ${q.answers.length===2?'two':''}" role="group" aria-label="Escolha sua resposta">${q.answers.map(a=>`<button type="button" data-answer="${escapeHtml(a)}" class="choice ${session.resolved&&a===q.answer?'correct':''} ${session.wrongOptions.has(a)?'wrong':''}" ${session.resolved||session.wrongOptions.has(a)?'disabled':''}>${a==='A'?'Grupo A':a==='B'?'Grupo B':escapeHtml(a)}</button>`).join('')}</div>`}
-function feedbackHtml(){if(!session.feedback)return '';let correct=session.feedback.kind==='right';let last=session.step+1>=session.mission.questions;return `<div class="feedback ${correct?'':'try-again'}" role="status"><div><strong>${correct?'🎉 Você descobriu! Muito bem!':'💛 Boa tentativa. Vamos pensar juntos!'}</strong><p>${escapeHtml(session.feedback.text)}</p></div>${correct?`<button type="button" class="btn btn-primary" data-next="1">${last?'Concluir missão →':'Próximo desafio →'}</button>`:''}</div>`}
-function mathActivity(){let m=session.mission,q=session.question;return `<div class="question-lead"><span>🧠 VAMOS PENSAR</span><button type="button" data-speak="1" class="listen">🔊 Ouvir pergunta</button></div><h2>${escapeHtml(q.text)}</h2><p class="question-sub">Dica: toque nos desenhos para marcar enquanto conta.</p>${questionBoard(m,q)}${choiceButtons(q)}${feedbackHtml()}`}
+function feedbackHtml(){
+ if(!session.feedback)return '';
+ const correct=session.feedback.kind==='right',last=session.step+1>=session.mission.questions;
+ return `<div class="feedback ${correct?'':'try-again'}" role="status" tabindex="-1">
+  <img class="feedback-guide" src="${guideImage()}" alt="" width="82" height="82">
+  <div><strong>${correct?'Muito bem!':'Boa tentativa. Vamos pensar juntos!'}</strong>
+  <p>${escapeHtml(session.feedback.text)}</p>
+  <button type="button" class="listen-feedback" data-listen="1">🔊 Ouvir ${correct?'explicação':'dica'}</button></div>
+  ${correct?`<button type="button" class="btn btn-primary" data-next="1">${last?'Concluir missão →':'Próximo desafio →'}</button>`:''}</div>`;
+}
+function guidedTip(){
+ if(!session.support||session.feedback)return '';
+ const hint=practiceHint(session.mission,session.question);
+ return hint?`<p class="question-sub guided-tip"><strong>Uma pista</strong> ${escapeHtml(hint)}</p>`:'';
+}
+function mathActivity(){let m=session.mission,q=session.question;return `<div class="question-lead"><span>VAMOS PENSAR</span><button type="button" data-speak="1" class="listen">🔊 Ouvir pergunta</button></div><h2>${escapeHtml(q.text)}</h2>${guidedTip()||'<p class="question-sub">Toque nos desenhos para marcar enquanto conta.</p>'}${questionBoard(m,q)}${choiceButtons(q)}${feedbackHtml()}`}
 function curriculumActivity(){
  const q=session.question,m=session.mission;
- return `<div class="question-lead"><span>🧠 ${escapeHtml(UNITS[m.unit]?.label||'DESAFIO')}</span><button type="button" data-speak="1" class="listen">🔊 Ouvir pergunta</button></div><h2>${escapeHtml(q.prompt)}</h2><p class="question-sub">Observe os desenhos e escolha a alternativa. Você pode tentar novamente.</p><div class="curriculum-visual">${q.visual}</div><div class="choice-grid" role="group" aria-label="Escolha sua resposta">${q.options.map(a=>`<button type="button" data-answer="${escapeHtml(a)}" class="choice ${session.resolved&&a===q.answer?'correct':''} ${session.wrongOptions.has(a)?'wrong':''}" ${session.resolved||session.wrongOptions.has(a)?'disabled':''}>${escapeHtml(a)}</button>`).join('')}</div>${feedbackHtml()}`;
+ return `<div class="question-lead"><span>🧠 ${escapeHtml(UNITS[m.unit]?.label||'DESAFIO')}</span><button type="button" data-speak="1" class="listen">🔊 Ouvir pergunta</button></div><h2>${escapeHtml(q.prompt)}</h2>${guidedTip()||'<p class="question-sub">Observe os desenhos e escolha a alternativa. Você pode tentar novamente.</p>'}<div class="curriculum-visual">${q.visual}</div><div class="choice-grid" role="group" aria-label="Escolha sua resposta">${q.options.map(a=>`<button type="button" data-answer="${escapeHtml(a)}" class="choice ${session.resolved&&a===q.answer?'correct':''} ${session.wrongOptions.has(a)?'wrong':''}" ${session.resolved||session.wrongOptions.has(a)?'disabled':''}>${escapeHtml(a)}</button>`).join('')}</div>${feedbackHtml()}`;
 }
-function gravityBoard(){const bottom={1:77,2:126,3:168}[session.height]||126;return `<div class="question-lead"><span>🔬 LABORATÓRIO DE FÍSICA</span><button type="button" class="listen" data-speak="1">🔊 Ouvir</button></div><h2>O que acontece quando soltamos a bola?</h2><p class="question-sub">Escolha uma altura e toque em “Soltar a bola”. Observe!</p><div class="experiment-board" aria-label="Área da experiência de gravidade"><div class="gravity-ground"></div><span class="gravity-arrows" aria-hidden="true">⬇ ⬇ ⬇</span><div class="gravity-ball ${session.released?'ground':''}" style="--ball-bottom:${bottom}px" role="img" aria-label="Bola laranja"></div></div><div class="experiment-control"><label for="height">Altura de onde soltar: <strong id="height-label">${['','Baixa','Média','Alta'][session.height]}</strong></label><input id="height" type="range" min="1" max="3" step="1" value="${session.height}"><div class="experiment-actions"><button type="button" class="btn btn-primary" data-drop="1" ${session.dropping?'disabled':''}>🏀 Soltar a bola</button><small>${session.drops?'Experiência realizada '+session.drops+' '+(session.drops===1?'vez':'vezes'):'Você pode experimentar mais de uma vez.'}</small></div></div>${session.drops?'<div class="tip-banner" style="margin:0"><span class="tip-icon">👀</span><div><strong>Você viu? A bola foi para o chão!</strong><p>Ela cai porque a gravidade da Terra a puxa para baixo.</p></div></div>':''}${scienceAnswerArea('Quando soltamos uma bola, ela…',[['cai','Cai em direção ao chão'],['sobe','Sobe sozinha'],['para','Fica parada no ar']],'cai','A gravidade da Terra puxa a bola para baixo.')}`}
+function gravityBoard(){const bottom={1:77,2:126,3:168}[session.height]||126;return `<div class="question-lead"><span>🔬 LABORATÓRIO DE FÍSICA</span><button type="button" class="listen" data-speak="1">🔊 Ouvir</button></div><h2>O que acontece quando soltamos a bola?</h2><p class="question-sub">Escolha uma altura e toque em “Soltar a bola”. Observe!</p><div class="experiment-board" aria-label="Área da experiência de gravidade"><div class="gravity-ground"></div><span class="gravity-arrows" aria-hidden="true">⬇\n⬇\n⬇</span><div class="gravity-ball ${session.released?'ground':''}" style="--ball-bottom:${bottom}px" role="img" aria-label="Bola laranja"></div></div><div class="experiment-control"><label for="height">Altura de onde soltar: <strong id="height-label">${['','Baixa','Média','Alta'][session.height]}</strong></label><input id="height" type="range" min="1" max="3" step="1" value="${session.height}"><div class="experiment-actions"><button type="button" class="btn btn-primary" data-drop="1" ${session.dropping?'disabled':''}>🏀 Soltar a bola</button><small>${session.drops?'Experiência realizada '+session.drops+' '+(session.drops===1?'vez':'vezes'):'Você pode experimentar mais de uma vez.'}</small></div></div>${session.drops?'<div class="tip-banner" style="margin:0"><span class="tip-icon">👀</span><div><strong>Você viu? A bola foi para o chão!</strong><p>Ela cai porque a gravidade da Terra a puxa para baixo.</p></div></div>':''}${scienceAnswerArea('Quando soltamos uma bola, ela…',[['cai','Cai em direção ao chão'],['sobe','Sobe sozinha'],['para','Fica parada no ar']],'cai','A gravidade da Terra puxa a bola para baixo.')}`}
 function earthDotStyle(){const deg=session.angle*Math.PI/180;return `--dot-x:${50-41*Math.cos(deg)}%;--dot-y:${50+41*Math.sin(deg)}%`}
 function earthPeriod(){return Math.cos(session.angle*Math.PI/180)>=0?'DIA ☀️':'NOITE 🌙'}
 function dayNightBoard(){return `<div class="question-lead"><span>🌎 LABORATÓRIO ESPACIAL</span><button type="button" class="listen" data-speak="1">🔊 Ouvir</button></div><h2>Por que temos dia e noite?</h2><p class="question-sub">Gire a Terra e acompanhe o pontinho amarelo. Ele está do lado claro ou escuro?</p><div class="experiment-board earth-board"><div class="sun" aria-hidden="true">☀️</div><div class="space-rays"></div><div class="earth-disc" role="img" aria-label="Modelo simplificado da Terra, com metade iluminada pelo Sol"><div class="day-mask"></div><div id="location-dot" class="location-dot" style="${earthDotStyle()}"></div></div><span class="sun-label">SOL</span><span class="earth-labels" id="earth-period">NO PONTINHO: ${earthPeriod()}</span></div><p class="disclaimer">Modelo ilustrativo visto de cima, fora de escala. O Sol permanece à esquerda; a Terra gira.</p><div class="experiment-control"><label for="angle">Gire a Terra: <strong id="angle-label">${session.angle}°</strong></label><input id="angle" type="range" min="0" max="360" step="10" value="${session.angle}"><div class="experiment-actions"><button type="button" class="btn btn-ghost" data-halfturn="1">↻ Girar meia volta</button><small>O pontinho representa um lugar na Terra.</small></div></div>${session.rotated?'<div class="tip-banner" style="margin:0"><span class="tip-icon">💡</span><div><strong>A Terra gira!</strong><p>Quando um lugar está voltado para o Sol é dia. Do outro lado é noite.</p></div></div>':''}${scienceAnswerArea('Quando um lugar da Terra está voltado para o Sol, é…',[['dia','Dia'],['noite','Noite'],['chuva','Sempre chuva']],'dia','O Sol ilumina o lado da Terra voltado para ele. No lado oposto é noite.')}`}
-function scienceAnswerArea(prompt,opts,answer,hint){if(!(session.mission.type==='gravity'?session.drops>0:session.rotated))return `<p class="activity-footnote">Primeiro faça a experiência para liberar o desafio! ✨</p>`;return `<div class="experiment-answer"><h3>${prompt}</h3><div class="choice-grid" role="group" aria-label="Escolha sua resposta">${opts.map(([id,label])=>`<button type="button" class="choice ${session.resolved&&id===answer?'correct':''} ${session.wrongOptions.has(id)?'wrong':''}" style="font-size:15px" data-science-answer="${id}" ${session.resolved||session.wrongOptions.has(id)?'disabled':''}>${label}</button>`).join('')}</div>${feedbackHtml()}</div>`}
+function scienceAnswerArea(prompt,opts,answer,hint){if(!(session.mission.type==='gravity'?session.drops>0:session.rotated))return `<p class="activity-footnote">Primeiro faça a experiência para liberar o desafio! ✨</p>`;return `<div class="experiment-answer"><h3>${prompt}</h3>${guidedTip()}<div class="choice-grid" role="group" aria-label="Escolha sua resposta">${opts.map(([id,label])=>`<button type="button" class="choice ${session.resolved&&id===answer?'correct':''} ${session.wrongOptions.has(id)?'wrong':''}" style="font-size:15px" data-science-answer="${id}" ${session.resolved||session.wrongOptions.has(id)?'disabled':''}>${label}</button>`).join('')}</div>${feedbackHtml()}</div>`}
 function scienceScene(m,scene){
  const symbols=m.visuals?.[scene];
  if(!Array.isArray(symbols))return escapeHtml(m.actions[scene][2]);
@@ -1175,7 +1268,7 @@ function investigationBoard(){
  <p class="inquiry-status">${observed} de 2 situações diferentes observadas${finished?' ✓':''}</p></section>
  ${finished?`<section class="inquiry-stage"><h3>🔎 Compare o que você viu</h3>
  ${m.comparePrompt?`<p class="inquiry-comparison-prompt">💡 ${escapeHtml(m.comparePrompt)}</p>`:""}<div class="inquiry-evidence-grid">${compare}</div>
- <div class="experiment-answer"><h3>${escapeHtml(m.ask)}</h3><div class="choice-grid" role="group" aria-label="Escolha a resposta depois dos testes">${m.choices.map(([id,label])=>`<button type="button" class="choice ${session.resolved&&id===m.right?'correct':''} ${session.wrongOptions.has(id)?'wrong':''}" data-science-answer="${escapeHtml(id)}" ${session.resolved||session.wrongOptions.has(id)?'disabled':''}>${escapeHtml(label)}</button>`).join('')}</div>${feedbackHtml()}</div></section>`:
+ <div class="experiment-answer"><h3>${escapeHtml(m.ask)}</h3>${guidedTip()}<div class="choice-grid" role="group" aria-label="Escolha a resposta depois dos testes">${m.choices.map(([id,label])=>`<button type="button" class="choice ${session.resolved&&id===m.right?'correct':''} ${session.wrongOptions.has(id)?'wrong':''}" data-science-answer="${escapeHtml(id)}" ${session.resolved||session.wrongOptions.has(id)?'disabled':''}>${escapeHtml(label)}</button>`).join('')}</div>${feedbackHtml()}</div></section>`:
  `<p class="activity-footnote">✨ ${!predicted?'Primeiro escolha uma previsão.':observed===0?'Agora faça dois testes diferentes.':'Muito bem! Experimente outra situação para comparar.'}</p>`}
  <p class="inquiry-safety">Estas cenas são modelos ilustrados. Algumas mudanças reais demoram ou variam com as condições.</p>`;
 }
@@ -1185,68 +1278,77 @@ function discoveryBoard(){
  <h2>${escapeHtml(m.title)}</h2><p class="question-sub">Teste pelo menos duas situações, compare o que acontece e depois responda.</p>
  <div class="discovery-display" role="group" aria-label="Modelo interativo ilustrativo"><div class="discovery-picture" aria-live="polite">${scene===null?escapeHtml(m.icon):escapeHtml(actions[scene][2])}</div><p class="discovery-observation" role="status">${scene===null?'Escolha uma experiência para começar.':escapeHtml(actions[scene][3])}</p></div>
  <div class="discovery-actions" aria-label="Escolher situação para observar">${actions.map((x,i)=>`<button class="discovery-action ${session.explored.has(i)?'seen':''}" type="button" data-explore="${i}" aria-pressed="${scene===i}">${escapeHtml(x[0])} ${escapeHtml(x[1])}${session.explored.has(i)?' ✓':''}</button>`).join('')}</div>
- ${session.explored.size<2?`<p class="activity-footnote"><strong>Etapa ${session.explored.size+1} de 2:</strong> toque em <strong>${escapeHtml(actions.find((_,i)=>!session.explored.has(i))?.[1]||"outra experiência")}</strong> para liberar a pergunta. Depois de responder, você poderá concluir e seguir para a próxima missão.</p>`:`<div class="experiment-answer"><h3>${escapeHtml(m.ask)}</h3><div class="choice-grid" role="group" aria-label="Escolha sua resposta">${m.choices.map(([id,label])=>`<button type="button" class="choice ${session.resolved&&id===m.right?'correct':''} ${session.wrongOptions.has(id)?'wrong':''}" data-science-answer="${id}" ${session.resolved||session.wrongOptions.has(id)?'disabled':''}>${escapeHtml(label)}</button>`).join('')}</div>${feedbackHtml()}</div>`}`;
+ ${session.explored.size<2?`<p class="activity-footnote"><strong>Etapa ${session.explored.size+1} de 2:</strong> toque em <strong>${escapeHtml(actions.find((_,i)=>!session.explored.has(i))?.[1]||"outra experiência")}</strong> para liberar a pergunta. Depois de responder, você poderá concluir e seguir para a próxima missão.</p>`:`<div class="experiment-answer"><h3>${escapeHtml(m.ask)}</h3>${guidedTip()}<div class="choice-grid" role="group" aria-label="Escolha sua resposta">${m.choices.map(([id,label])=>`<button type="button" class="choice ${session.resolved&&id===m.right?'correct':''} ${session.wrongOptions.has(id)?'wrong':''}" data-science-answer="${id}" ${session.resolved||session.wrongOptions.has(id)?'disabled':''}>${escapeHtml(label)}</button>`).join('')}</div>${feedbackHtml()}</div>`}`;
 }
 function activityView(){
  if(!session)return'';
- const m=session.mission,steps=m.questions,progress=100*(session.step/steps);
+ const m=session.mission,steps=m.questions,completed=session.step+Number(session.resolved),progress=100*completed/steps;
  return `<div class="activity-shell playing"><button type="button" class="breadcrumbs" data-nav="${m.world}">← Voltar às aventuras</button>
- <div class="activity-meta"><span>${m.icon} ${escapeHtml(m.title)}</span><small>${m.world==='science'?'Hora de descobrir!':`Passo ${session.step+1} de ${steps}`}</small></div>
- <div class="activity-bar" role="progressbar" aria-label="Progresso da missão" aria-valuemin="0" aria-valuemax="${steps}" aria-valuenow="${session.step}"><span style="width:${progress}%"></span></div>
+ <header class="mission-heading">
+ <img alt="" width="80" height="80" src="/assets/worlds/${m.world}.webp">
+ <div class="activity-meta"><h1>${escapeHtml(m.title)}</h1><small>${m.world==='science'?'Hora de descobrir!':`Passo ${session.step+1} de ${steps}`}</small></div>
+ <div class="activity-bar" role="progressbar" aria-label="Progresso da missão" aria-valuemin="0" aria-valuemax="${steps}" aria-valuenow="${completed}"><span style="width:${progress}%"></span></div></header>
  <section class="activity-card">${m.type==='interactive'?interactive.render(m.rounds[session.step],session.game,session.resolved):m.world==='science'?(m.type==='gravity'?gravityBoard():m.type==='daynight'?dayNightBoard():m.type==='investigation'?investigationBoard():discoveryBoard()):m.type==='curriculum'?curriculumActivity():mathActivity()}${m.type==='interactive'?feedbackHtml():''}</section>
  <p class="activity-footnote">💜 Você pode tentar de novo. Aprender é uma aventura!</p></div>`;
 }
 function nextMissionFrom(m){const options=worldMissions(m.world);const index=options.findIndex(item=>item.id===m.id);return index>=0?options[index+1]||null:null}
-function resultView(){const m=session.mission,stars=session.stars,upNext=nextMissionFrom(m);return `<div class="activity-shell"><button type="button" class="breadcrumbs" data-nav="${m.world}">← Outras missões</button><section class="result-card"><div class="result-emoji" aria-hidden="true">🧑‍🚀</div><div class="result-confetti" aria-hidden="true">✨ 🌟 ✨</div><h1 tabindex="-1">Missão concluída!</h1>${m.type==='interactive'?interactive.result(m.rounds.at(-1),session.game):`<p>Você descobriu algo novo em <strong>${escapeHtml(m.title)}</strong>!</p>`}<div class="result-stars" aria-label="${stars} estrelas conquistadas">${'⭐'.repeat(stars)}</div><p><strong>${session.earnedStars?'+'+session.earnedStars+(session.earnedStars===1?' estrela nova':' estrelas novas'):'Seu recorde de estrelas foi mantido.'}</strong></p><div class="result-buttons">${upNext?`<button type="button" class="btn btn-primary" data-start="${upNext.id}">🚀 Próxima missão: ${escapeHtml(upNext.title)}</button>`:""}<button type="button" class="btn btn-ghost" data-start="${m.id}">🔄 Jogar novamente</button><button type="button" class="btn btn-ghost" data-nav="home">Voltar ao início</button></div></section></div>`;}
-function badges(){const done=MISSIONS.filter(m=>missionDone(m)),completions=done.length;return [
- {icon:'🌟',title:'Primeira estrela',desc:'Concluir sua primeira missão',ok:completions>0},
- {icon:'🔢',title:'Amigo dos números',desc:'Concluir uma missão de matemática',ok:MISSIONS.filter(m=>m.world==='math').some(m=>missionDone(m))},
- {icon:'🧸',title:'Revisão poderosa',desc:'Concluir uma missão da pré-escola',ok:completed('review')>0},
- {icon:'🧪',title:'Cientista curioso',desc:'Concluir uma missão de Ciências',ok:completed('science')>0},
- {icon:'🚀',title:'Explorador dedicado',desc:'Concluir dez missões diferentes',ok:completions>=10},
- {icon:'💫',title:'Colecionador',desc:'Conquistar pelo menos 12 estrelas',ok:totalStars()>=12},
- ...WORLD_ORDER.slice(3).map(key=>({icon:WORLDS[key].icon,title:WORLDS[key].medal,desc:'Concluir uma missão em '+WORLDS[key].name,ok:completed(key)>0}))
-]}
+function resultView(){const m=session.mission,stars=session.stars,upNext=nextMissionFrom(m);return `<div class="activity-shell"><button type="button" class="breadcrumbs" data-nav="${m.world}">← Outras missões</button><section class="result-card"><img class="result-guide" alt="" src="${session.guide||'/assets/capivara.webp'}" width="112" height="112"><h1 tabindex="-1">Missão concluída!</h1>${m.type==='interactive'?interactive.result(m.rounds.at(-1),session.game):`<p>Você descobriu algo novo em <strong>${escapeHtml(m.title)}</strong>!</p>`}<div class="result-stars" aria-label="${stars} estrelas conquistadas">${'⭐'.repeat(stars)}</div><p><strong>${session.earnedStars?'+'+session.earnedStars+(session.earnedStars===1?' estrela nova':' estrelas novas'):'Seu recorde de estrelas foi mantido.'}</strong></p>${session.celebration||''}<div class="result-buttons">${upNext?`<button type="button" class="btn btn-primary" data-start="${upNext.id}">🚀 Próxima missão: ${escapeHtml(upNext.title)}</button>`:""}<button type="button" class="btn btn-ghost" data-start="${m.id}">🔄 Jogar novamente</button><button type="button" class="btn btn-ghost" data-nav="journey">Minha jornada</button><button type="button" class="btn btn-ghost" data-nav="home">Voltar ao início</button></div></section></div>`;}
+const rewards=window.MissaoAprenderRewards;
+const album=window.MissaoAprenderAlbum;
+let collection='worlds';
+function rewardState(){
+ return rewards.calculate(MISSIONS,WORLDS,missionDone,currentMissions(),totalStars());
+}
+function guideImage(){
+ const level=rewards.level(MISSIONS.filter(missionDone).length);
+ return rewards.outfits[rewards.equipped(storageScope,level,readStored)].image;
+}
 function awardsView(){
- const items=badges(),count=items.filter(b=>b.ok).length;
- return `<div class="page-intro"><div><span class="eyebrow">MINHAS CONQUISTAS</span>
- <h1>Meu álbum de estrelas 🏆</h1><p>Cada descoberta merece uma comemoração!</p></div>
- <span class="page-art" aria-hidden="true">🏅</span></div>
- <div class="awards-summary"><span aria-hidden="true">🌟</span><div><strong>${count} de ${items.length} medalhas</strong>
- <p>Continue explorando para encontrar novas conquistas.</p></div></div>
- <div class="awards-grid">${items.map(b=>`<div class="award-card ${b.ok?'unlocked':'locked'}">
- <div class="award-emoji" aria-hidden="true">${b.icon}</div><h3>${b.title}</h3><p>${b.desc}</p>
- <span class="tag">${b.ok?'CONQUISTADA ✓':'AINDA NÃO'}</span></div>`).join('')}</div>`;
+ const state=rewardState();
+ return album.render(state,rewards.equipped(storageScope,state.level,readStored),collection);
 }
+let familyPeriod=7;
 function parentView(){
- const available=currentMissions(),complete=available.filter(m=>missionDone(m));
- const recordsBy=id=>data.records.filter(x=>x.id===id);
- const trouble=available.map(m=>({...m,errors:recordsBy(m.id).reduce((s,r)=>s+(r.errors||0),0)})).filter(m=>m.errors>=2).sort((a,b)=>b.errors-a.errors).slice(0,8);
- const unitReports=Object.entries(UNITS).map(([id,u])=>({label:`${u.emoji} ${u.label}`,entries:data.records.filter(r=>SKILLS.find(s=>s.id===r.id)?.unit===id)}));
- return `<div class="page-intro"><div><div class="eyebrow">ESPAÇO DO RESPONSÁVEL</div><h1>Acompanhamento da família 📊</h1><p>Indicadores de aprendizagem do perfil ativo. Não representam notas ou diagnósticos escolares.</p></div><span class="page-art">👨‍👩‍👧</span></div>
- <div class="stat-row"><div class="stat-box"><span>🏅</span><strong>${complete.length}/${available.length}</strong><small>Missões concluídas nas trilhas visíveis</small></div><div class="stat-box"><span>✏️</span><strong>${numSolved()}</strong><small>Desafios registrados</small></div><div class="stat-box"><span>🎯</span><strong>${numSolved()?firstTryPercent()+'%':'Ainda sem tentativas'}</strong><small>Acertos na primeira tentativa</small></div></div>
- <section class="parent-section"><h3>Progresso por trilha</h3>${Object.keys(WORLDS).map(key=>{const n=completed(key),max=worldMissions(key).length;return `<div class="parent-track"><strong>${WORLDS[key].name}</strong><div class="meter"><span style="width:${Math.round(100*n/Math.max(1,max))}%"></span></div><small>${n} de ${max}</small></div>`}).join('')}</section>
- <section class="parent-section"><h3>Resultados por assunto matemático</h3>${unitReports.map(u=>{const n=u.entries.length,p=n?Math.round(100*u.entries.filter(x=>x.firstTry).length/n):0;return `<div class="parent-track"><strong>${u.label}</strong><div class="meter"><span style="width:${p}%"></span></div><small>${n?n+' respostas · '+p+'% na primeira tentativa':'Ainda sem registros'}</small></div>`}).join('')}</section>
- <section class="parent-section"><h3>Onde praticar novamente?</h3>${trouble.length?`<ul class="error-list">${trouble.map(m=>`<li><strong>${m.icon} ${escapeHtml(m.title)}</strong> · ${m.errors} ${m.errors===1?'tentativa':'tentativas'} com dificuldade. Uma boa opção para revisar juntos.</li>`).join('')}</ul>`:'<p class="empty">Depois de algumas atividades, esta área poderá sugerir novas revisões.</p>'}</section>
- <section class="parent-section"><h3>Conta e segurança</h3><p class="muted">O responsável pode gerenciar apelidos, avatares e perfis infantis em uma área privada.</p><a class="btn btn-outline" href="./conta.html">👪 Gerenciar conta e perfis →</a></section><section class="parent-section"><h3>Configurações e privacidade</h3><p class="muted">O 1º ano é a etapa inicial; os anos seguintes estão disponíveis para uso futuro. Revisões da pré-escola não alteram o ano escolhido. O progresso fica no dispositivo e pode ser sincronizado com segurança quando um responsável ativa um perfil.</p><label class="grade-setting">Ano escolar principal <select id="settings-grade">${YEARS.filter(y=>y.id!=='P').map(y=>`<option value="${y.id}" ${y.id===data.grade?'selected':''}>${escapeHtml(y.name)}</option>`).join('')}</select></label>
- <div class="settings-box"><button type="button" class="btn btn-ghost" data-export="1">⬇ Exportar progresso (.json)</button><button type="button" class="btn btn-outline" data-reset="1">Apagar progresso desta versão</button></div><p class="privacy-note">Os protótipos anteriores não são apagados. Importação automática depende de os arquivos compartilharem o mesmo armazenamento do navegador. Faça cópia do progresso antes de limpar dados.</p></section><button type="button" class="btn btn-outline" data-nav="home">← Voltar ao início</button>`
+ const available=currentMissions(),complete=available.filter(missionDone);
+ const now=new Date(),journey=window.MissaoAprenderJourney;
+ const report=journey.report(data,available,familyPeriod,now);
+ const marker=readStored(storageScope+'::retomar');
+ const active=available.find(m=>m.id===marker?.id&&resumeFor(m))?.id;
+ const dashboard=window.MissaoAprenderFamily.render({
+  report,worlds:WORLDS,units:UNITS,route:journey.today(data,available,now),
+  grade:data.grade,local:storageScope===STORAGE_KEY,active
+ });
+ const tracks=Object.keys(report.worlds).map(key=>{
+  const done=completed(key),max=worldMissions(key).length;
+  return `<div class="parent-track"><strong>${escapeHtml(WORLDS[key].name)}</strong>
+   <div class="meter"><span style="width:${100*done/max}%"></span></div><small>${done} de ${max}</small></div>`;
+ }).join('');
+ return `${dashboard}
+ ${learning.summary(assessmentInfo(available))}
+ ${learning.reviews(journey.schedule(data,available,now),WORLDS)}
+ <details class="family-fold"><summary>Progresso acumulado · ${complete.length} de ${available.length} missões</summary>
+ <p>Histórico disponível nas trilhas deste ano escolar. ${report.history.count?report.history.count+' desafios registrados · '+report.history.accuracy+'% de acertos de primeira.':'Ainda sem respostas.'}</p>
+ ${tracks}</details>
+ <details class="family-fold" id="family-settings"><summary>Conta e configurações</summary>
+ <section class="parent-section"><h3>Conta e segurança</h3><p class="muted">O responsável pode gerenciar apelidos, avatares e perfis infantis em uma área privada.</p><a class="btn btn-outline" href="./conta.html">👪 Gerenciar conta e perfis →</a></section><section class="parent-section"><h3>Configurações e privacidade</h3><p class="muted">Escolha o ano escolar para ajustar as atividades de matemática. Revisões da pré-escola não alteram o ano escolhido. O progresso fica no dispositivo e pode ser sincronizado com segurança quando um responsável ativa um perfil.</p><label class="grade-setting">Ano escolar principal <select id="settings-grade">${YEARS.filter(y=>y.id!=='P').map(y=>`<option value="${y.id}" ${y.id===data.grade?'selected':''}>${escapeHtml(y.name)}</option>`).join('')}</select></label>
+ <div class="settings-box"><button type="button" class="btn btn-ghost" data-export="1">⬇ Exportar progresso (.json)</button><button type="button" class="btn btn-outline" data-reset="1">Apagar progresso desta versão</button></div><p class="privacy-note">Os protótipos anteriores não são apagados. Importação automática depende de os arquivos compartilharem o mesmo armazenamento do navegador. Faça cópia do progresso antes de limpar dados.</p></section></details><button type="button" class="btn btn-outline" data-nav="home">← Voltar ao início</button>`
 }
-function navTitle(){return WORLDS[view]?.name||({home:'Início',adventures:'Aventuras',math:'Matemática',review:'Revisão da pré-escola',science:'Ciências',awards:'Conquistas',activity:'Hora da missão',result:'Muito bem!',parents:'Para a família'})[view]}
-function render(){if(view==='parents'&&!parentAllowed)view='home';const main=$('main');if(!main)return;main.innerHTML=WORLDS[view]?worldView(view):({home:homeView,adventures:adventuresView,math:()=>worldView('math'),review:()=>worldView('review'),science:()=>worldView('science'),awards:awardsView,activity:activityView,result:resultView,parents:parentView})[view]();$('section-name').textContent=navTitle();const gradePill=$('grade-pill');if(gradePill)gradePill.textContent=`🎒 ${data.grade}º ano`;$('star-indicator').textContent=`⭐ ${totalStars()}`;document.querySelectorAll('.side-nav .nav-button').forEach(b=>{const selected=(WORLDS[view]||['activity','result'].includes(view))?'adventures':view;b.classList.toggle('active',b.dataset.nav===selected);if(b.dataset.nav===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});}
-function navigate(to){clearTimeout(gravityTimeout);session=null;unitFilter='all';view=to;render();window.scrollTo({top:0,behavior:'instant'})}
+function navTitle(){return WORLDS[view]?.name||({home:'Início',assessment:'Sondagem',journey:'Minha jornada',adventures:'Aventuras',math:'Matemática',review:'Revisão da pré-escola',science:'Ciências',awards:'Conquistas',activity:'Hora da missão',result:'Muito bem!',parents:'Para a família'})[view]}
+function render(){if(view==='parents'&&!parentAllowed)view='home';const main=$('main');if(!main)return;progressStore.status(storageScope);main.innerHTML=WORLDS[view]?worldView(view):({home:homeView,assessment:assessmentView,journey:journeyView,adventures:adventuresView,math:()=>worldView('math'),review:()=>worldView('review'),science:()=>worldView('science'),awards:awardsView,activity:activityView,result:resultView,parents:parentView})[view]();$('section-name').textContent=navTitle();const gradePill=$('grade-pill');if(gradePill)gradePill.textContent=`🎒 ${data.grade}º ano`;$('star-indicator').textContent=`⭐ ${totalStars()}`;document.querySelectorAll('.side-nav .nav-button').forEach(b=>{const selected=(WORLDS[view]||['activity','result'].includes(view))?'adventures':view==='journey'?'home':view;b.classList.toggle('active',b.dataset.nav===selected);if(b.dataset.nav===selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});}
+function navigate(to){if(to!=='assessment')checkup=null;if(to==='journey')journeyWorld='';if(to!=='parents')parentAllowed=false;clearTimeout(gravityTimeout);session=null;unitFilter='all';view=to;render();window.scrollTo({top:0,behavior:'instant'})}
 function start(id,resume=false){
  const m=getMission(id);
  if(!m)return;
  clearTimeout(gravityTimeout);
+ parentAllowed=false;
+ checkup=null;
  view='activity';
- const marker=resume?readStored(storageScope+'::retomar'):null;
- const restored=m.type==='interactive'&&marker?.id===id&&Number.isInteger(marker.step)&&marker.step>=0&&marker.step<m.questions;
- const step=restored?marker.step:0;
- const firstTry=restored&&Number.isInteger(marker.firstTry)?Math.max(0,Math.min(step,marker.firstTry)):0;
- session={mission:m,step,question:null,firstTry,errors:0,wrongCount:0,wrongOptions:new Set(),feedback:null,resolved:false,marked:new Set(),height:2,released:false,dropping:false,drops:0,angle:0,rotated:false,explored:new Set(),exploredScene:null,prediction:null};
- if(m.type==='interactive')session.game=interactive.create(m.rounds[step]);
- else if(m.world!=='science')session.question=generateQuestion(m);
- markResume(id,step,firstTry);
+ const marker=resume?resumeFor(m):null;
+ const step=marker?.step??0,firstTry=marker?.firstTry??0;
+ session={mission:m,priorRewards:rewardState(),step,question:null,firstTry,errors:0,wrongCount:marker?.wrongCount??0,wrongOptions:new Set(),feedback:null,resolved:false,marked:new Set(),height:2,released:false,dropping:false,drops:0,angle:0,rotated:false,explored:new Set(),exploredScene:null,prediction:null};
+ if(step===m.questions){session.resolved=true;session.step--;next();return}
+ prepareQuestion(m,marker);
+ markResume();
  render();
  window.scrollTo({top:0,behavior:'instant'});
 }
@@ -1260,6 +1362,7 @@ function logRecord(){
  }
  if(data.records.length>3000)data.records=data.records.slice(-3000);
  save();
+ markResume();
 }
 const SCIENCE_PRACTICE_HINTS={
  'c-gravidade':'Veja onde a bola termina depois que você toca em “Soltar a bola”.',
@@ -1290,7 +1393,12 @@ function practiceHint(m,q){
  if(m.type==='sum')return 'Conte um grupo e siga contando os desenhos do outro grupo.';
  return 'Toque em cada desenho uma vez enquanto conta.';
 }
-function answer(value){if(view!=='activity'||!session||session.resolved||session.mission.type==='interactive')return;const m=session.mission;if((m.type==='discovery'||m.type==='investigation')&&session.explored.size<2)return;if(m.type==='investigation'&&session.prediction===null)return;const right=m.world==='science'?(m.type==='gravity'?'cai':m.type==='daynight'?'dia':m.right):session.question.answer;if(value===right){session.resolved=true;if(session.wrongCount===0)session.firstTry++;session.feedback={kind:'right',text:m.world==='science'?(m.type==='gravity'?'Muito bem! A gravidade da Terra puxa a bola para baixo.':m.type==='daynight'?'O lado da Terra voltado para o Sol recebe luz e tem dia.':m.explain) : m.type==='curriculum'?session.question.explain:session.question.hint};logRecord();}else{if(session.wrongOptions.has(value))return;session.wrongCount++;session.errors++;session.wrongOptions.add(value);session.feedback={kind:'wrong',text:practiceHint(m,session.question)};}render()}
+function answer(value){if(view!=='activity'||!session||session.resolved||session.mission.type==='interactive')return;const m=session.mission;if((m.type==='discovery'||m.type==='investigation')&&session.explored.size<2)return;if(m.type==='investigation'&&session.prediction===null)return;const right=m.world==='science'?(m.type==='gravity'?'cai':m.type==='daynight'?'dia':m.right):session.question.answer;if(value===right){session.resolved=true;if(session.wrongCount===0)session.firstTry++;session.feedback={kind:'right',text:m.world==='science'?(m.type==='gravity'?'A gravidade da Terra puxa a bola para baixo.':m.type==='daynight'?'O lado da Terra voltado para o Sol recebe luz e tem dia.':m.explain) : m.type==='curriculum'?session.question.explain:session.question.hint};logRecord();}else{if(session.wrongOptions.has(value))return;session.wrongCount++;markResume();session.errors++;session.wrongOptions.add(value);session.feedback={kind:'wrong',text:practiceHint(m,session.question)};}render();revealFeedback()}
+function revealFeedback(){
+ const message=document.querySelector('.feedback');
+ message?.focus?.({preventScroll:true});
+ message?.scrollIntoView({block:'nearest',behavior:'instant'});
+}
 function gameAttempt(outcome,round){
  if(outcome==='success'){
   session.resolved=true;
@@ -1299,6 +1407,7 @@ function gameAttempt(outcome,round){
   logRecord();
  }else if(outcome==='wrong'){
   session.wrongCount=Math.min(200,session.wrongCount+1);
+  markResume();
   session.feedback={kind:'wrong',text:round.hint};
  }
 }
@@ -1322,11 +1431,11 @@ async function runProgram(round,current){
   state.message=result.blocked===null?'O caminho parou antes de cumprir a missão.':`Confira o bloco ${result.blocked+1}. O caminho está bloqueado ali.`;
   gameAttempt('wrong',round);
  }
- render();
+ render();revealFeedback();
  document.querySelector(result.success?'[data-next]':'[data-game="run"]')?.focus({preventScroll:true});
 }
 function playSpeech(text,lang){
- const target=$('exp-message');
+ const target=$('exp-message')||document.querySelector('.listen-feedback');
  const fallback=()=>{if(target)target.textContent=lang==='en-US'?'Áudio indisponível aqui. Use a palavra escrita em inglês.':'Áudio indisponível aqui. Leia a instrução na tela.'};
  const synth=window.speechSynthesis;
  if(!synth||typeof window.SpeechSynthesisUtterance!=='function'){fallback();return}
@@ -1343,7 +1452,8 @@ function playGame(button){
  const {game:name,value}=button.dataset;
  const round=session.mission.rounds[session.step];
  if(name==='speak'||name==='english'){
-  const text=name==='english'?round.english:[round.passage,round.speech||round.prompt,round.kind==='dezenas'&&session.feedback?.text].filter(Boolean).join(' ');
+  const hint=session.support&&!session.feedback&&session.game.message===round.hint?round.hint:'';
+  const text=name==='english'?round.english:[round.passage,round.speech||round.prompt,hint,round.kind==='dezenas'&&session.feedback?.text].filter(Boolean).join(' ');
   if(text)playSpeech(text,name==='english'?'en-US':'pt-BR');
   return;
  }
@@ -1365,6 +1475,7 @@ function playGame(button){
  }
  else if(session.feedback?.kind==='wrong')session.feedback=null;
  render();
+ if(outcome)revealFeedback();
  const controls=[...document.querySelectorAll('[data-game]')];
  const match=controls.find(control=>control.dataset.game===name&&control.dataset.value===value&&!control.disabled);
  const nextControl=document.querySelector(outcome==='success'?'[data-next]':name==='card'&&session.game.mismatch?'[data-game="hide"]':name==='source'?'[data-game="pair"]:not(:disabled)':'[data-game]:not(:disabled)');
@@ -1379,32 +1490,84 @@ function next(){
   const previousStars=data.missions[m.id]?.stars||0;
   session.earnedStars=Math.max(0,session.stars-previousStars);
   data.missions[m.id]={stars:Math.max(previousStars,session.stars),lastStars:session.stars,completedAt:new Date().toISOString()};
-  save();window.dispatchEvent(new Event('missao-aprender:mission-complete'));
+  const gained=rewards.unlocks(session.priorRewards,rewardState());
+  session.celebration=album.celebration(gained);
+  session.guide=guideImage();
+  if(save())progressStore.write(storageScope,null,true);
+  window.dispatchEvent(new Event('missao-aprender:mission-complete'));
   view='result';render();document.querySelector('.result-card h1')?.focus({preventScroll:true});
   window.scrollTo({top:0,behavior:'instant'});
  }else{
-  if(m.type==='interactive')session.game=interactive.create(m.rounds[session.step]);
-  else session.question=generateQuestion(m);
-  markResume(m.id,session.step,session.firstTry);
-  session.wrongCount=0;session.wrongOptions.clear();session.feedback=null;session.resolved=false;session.marked.clear();render();
+  prepareQuestion(m);
+  session.wrongCount=0;session.wrongOptions.clear();session.feedback=null;session.resolved=false;session.marked.clear();markResume();render();
+  window.scrollTo({top:0,behavior:'instant'});
   if(m.type==='interactive'){
    document.querySelector('.exp-game h2')?.focus({preventScroll:true});
-   window.scrollTo({top:0,behavior:'instant'});
   }
  }
 }
 function openGate(){previousView=view;gateAnswer=random(5,9)+random(2,5);const a=random(5,9),b=random(2,5);gateAnswer=a+b;$('gate-root').innerHTML=`<div class="gate-backdrop" role="presentation"><form class="gate-modal" id="gate-form" aria-label="Acessar espaço dos responsáveis"><h2>👨‍👩‍👧 Espaço da família</h2><p>Uma continha rápida para evitar que esta área seja aberta sem querer.</p><label for="parent-gate-input"><strong>Quanto é ${a} + ${b}?</strong></label><input type="number" id="parent-gate-input" autocomplete="off" required inputmode="numeric"><div id="gate-error" class="gate-error" role="status"></div><div class="gate-actions"><button type="button" class="btn btn-outline" data-gate-close="1">Cancelar</button><button class="btn btn-primary" type="submit">Entrar</button></div></form></div>`;$('parent-gate-input').focus()}
 function closeGate(){$('gate-root').innerHTML=''}
 function enterParents(){if(parentAllowed){navigate('parents');return}openGate()}
-function speak(){if(!('speechSynthesis'in window)){alert('Seu navegador não oferece leitura em voz alta.');return}const m=session?.mission;let text=m?.world==='science'?(m.type==='gravity'?'O que acontece quando soltamos a bola? Escolha uma altura e solte a bola.':m.type==='daynight'?'Por que temos dia e noite? Gire a Terra e observe o pontinho amarelo.':(m.type==='investigation'&&session?.explored.size<2?m.title+'. '+m.predictionPrompt:m.title+'. '+m.ask)):session?.question?.prompt||session?.question?.text;if(!text)return;if(session.feedback?.kind==='wrong')text+=' Dica: '+session.feedback.text;window.speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(text);voice.lang='pt-BR';voice.rate=.85;window.speechSynthesis.speak(voice)}
+function speak(){if(!('speechSynthesis'in window)){alert('Seu navegador não oferece leitura em voz alta.');return}const m=session?.mission;let text=m?.world==='science'?(m.type==='gravity'?'O que acontece quando soltamos a bola? Escolha uma altura e solte a bola.':m.type==='daynight'?'Por que temos dia e noite? Gire a Terra e observe o pontinho amarelo.':(m.type==='investigation'&&session?.explored.size<2?m.title+'. '+m.predictionPrompt:m.title+'. '+m.ask)):session?.question?.prompt||session?.question?.text;if(!text)return;if(session.feedback?.kind==='wrong')text+=' Dica: '+session.feedback.text;else if(session.support&&document.querySelector('.guided-tip'))text+=' Dica: '+practiceHint(m,session.question);window.speechSynthesis.cancel();const voice=new SpeechSynthesisUtterance(text);voice.lang='pt-BR';voice.rate=.85;window.speechSynthesis.speak(voice)}
 function updateEarth(){if(!session)return;const dot=$('location-dot');if(dot)dot.setAttribute('style',earthDotStyle());const label=$('angle-label');if(label)label.textContent=session.angle+'°';const period=$('earth-period');if(period)period.textContent='NO PONTINHO: '+earthPeriod();}
 function dropBall(){if(!session||session.mission.type!=='gravity'||session.dropping)return;session.released=false;session.dropping=true;const ball=document.querySelector('.gravity-ball');if(ball){ball.classList.remove('ground');void ball.offsetWidth;ball.classList.add('ground')}const btn=document.querySelector('[data-drop]');if(btn)btn.disabled=true;gravityTimeout=setTimeout(()=>{if(!session||view!=='activity'||session.mission.type!=='gravity')return;session.released=true;session.dropping=false;session.drops++;render()},800)}
 function halfTurn(){if(!session||session.mission.type!=='daynight')return;session.angle=(session.angle+180)%360;session.rotated=true;render()}
-function downloadProgress(){const file=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),app:'Missão Aprender unificado',data},null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const anchor=document.createElement('a');anchor.href=url;anchor.download='missao-aprender-progresso.json';document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function downloadProgress(){const file=new Blob([JSON.stringify({exportedAt:new Date().toISOString(),app:'Missão Aprender unificado',data,sondagens:readStored(storageScope+'::sondagem')},null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const anchor=document.createElement('a');anchor.href=url;anchor.download='missao-aprender-progresso.json';document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 document.addEventListener('click',e=>{const btn=e.target.closest('button');if(!btn)return;
- if(btn.id==='parents-top'||btn.id==='parents-sidebar'){enterParents();return}
+ if(btn.dataset.check||btn.dataset.option!==undefined){handleCheck(btn);return}
+ if(view==='parents'&&btn.dataset.period){
+  const span=Number(btn.dataset.period);
+  if(![7,28].includes(span)||span===familyPeriod)return;
+  familyPeriod=span;render();
+  document.querySelector(`[data-period="${span}"]`)?.focus({preventScroll:true});
+  return;
+ }
+ if(view==='parents'&&btn.dataset.bucket!==undefined){
+  document.querySelectorAll('[data-bucket]').forEach(bar=>bar.setAttribute('aria-pressed',String(bar===btn)));
+  $('family-detail').textContent=btn.getAttribute('aria-label');
+  return;
+ }
+ if(view==='awards'&&btn.dataset.outfit!==undefined){
+  const index=Number(btn.dataset.outfit);
+  if(!Number.isInteger(index)||index<0||index>rewardState().level)return;
+  progressStore.write(storageScope+'::traje',index);
+  render();
+  document.querySelector(`[data-outfit="${index}"]`)?.focus({preventScroll:true});
+  return;
+ }
+ if(view==='awards'&&Object.hasOwn(album.groups,btn.dataset.collection)){
+  collection=btn.dataset.collection;
+  render();
+  document.querySelector(`[data-collection="${collection}"]`)?.focus({preventScroll:true});
+  return;
+ }
+ if(btn.id==='parents-top'){enterParents();return}
  if(btn.dataset.gateClose){closeGate();return}
- if(btn.dataset.nav){navigate(btn.dataset.nav);return}
+ if(btn.dataset.daily && view==='adventures'){
+  const path=document.querySelector('.daily-path');
+  path?.focus({preventScroll:true});
+  path?.scrollIntoView({block:'start',behavior:'instant'});
+  return;
+ }
+ if(btn.dataset.atlas && view==='adventures'){
+  const mode=btn.dataset.atlas;
+  if(!['map','list'].includes(mode)||mode===atlasMode)return;
+  atlasMode=mode;render();
+  document.querySelector(`[data-atlas="${mode}"]`)?.focus({preventScroll:true});
+  return;
+ }
+ if(btn.dataset.nav){
+  const origin=view;
+  if(btn.dataset.nav==='awards')collection=Object.hasOwn(album.groups,btn.dataset.show)?btn.dataset.show:'worlds';
+  navigate(btn.dataset.nav);
+  if(view==='adventures'&&WORLDS[origin]){
+   const planet=document.querySelector(`.adventures-grid [data-nav="${origin}"]`);
+   planet?.focus({preventScroll:true});
+   planet?.scrollIntoView({block:'nearest',behavior:'instant'});
+  }else if(WORLDS[view])$('main')?.focus?.({preventScroll:true});
+  return;
+ }
  if(btn.dataset.unit){unitFilter=btn.dataset.unit;render();return}
  if(btn.dataset.start){start(btn.dataset.start,btn.dataset.resume==='1');return}
  if(btn.dataset.game){playGame(btn);return}
@@ -1414,11 +1577,12 @@ document.addEventListener('click',e=>{const btn=e.target.closest('button');if(!b
  if(btn.dataset.explore!==undefined&&view==='activity'&&['discovery','investigation'].includes(session?.mission.type)){const index=Number(btn.dataset.explore);if(session.mission.type==='investigation'&&session.prediction===null)return;if(Number.isInteger(index)&&index>=0&&index<session.mission.actions.length){session.explored.add(index);session.exploredScene=index;render()}return}
  if(btn.dataset.object!==undefined){let s=btn.dataset.object;session?.marked.has(s)?session.marked.delete(s):session?.marked.add(s);btn.classList.toggle('marked',!!session?.marked.has(s));btn.setAttribute('aria-pressed',session?.marked.has(s)?'true':'false');return}
  if(btn.dataset.next){next();return}
+ if(btn.dataset.listen&&session?.feedback){playSpeech(session.feedback.text,'pt-BR');return}
  if(btn.dataset.speak){speak();return}
  if(btn.dataset.drop){dropBall();return}
  if(btn.dataset.halfturn){halfTurn();return}
  if(btn.dataset.export){downloadProgress();return}
- if(btn.dataset.reset){if(storageScope!==STORAGE_KEY){alert('Para proteger resultados sincronizados, o apagamento na nuvem ainda não está disponível. Troque para o modo local.');return}if(confirm('Apagar o progresso local deste navegador?')){data=fresh();try{localStorage.removeItem(storageScope+'::retomar')}catch{}save();render()}return}
+ if(btn.dataset.reset){if(storageScope!==STORAGE_KEY){alert('Para proteger resultados sincronizados, o apagamento na nuvem ainda não está disponível. Troque para o modo local.');return}if(confirm('Apagar o progresso local deste navegador?')){data=fresh();progressStore.reset(storageScope,data);render()}return}
 });
 document.addEventListener('input',e=>{if(!session)return;if(e.target.id==='height'&&session.mission.type==='gravity'){
   session.height=Number(e.target.value);session.released=false;const b=document.querySelector('.gravity-ball');if(b){b.classList.remove('ground');b.style.setProperty('--ball-bottom',({1:77,2:126,3:168})[session.height]+'px')}const label=$('height-label');if(label)label.textContent=['','Baixa','Média','Alta'][session.height];
@@ -1426,14 +1590,24 @@ document.addEventListener('input',e=>{if(!session)return;if(e.target.id==='heigh
   session.angle=Number(e.target.value);session.rotated=true;updateEarth();
  }});
 document.addEventListener('change',e=>{if(e.target.id==='height'&&view==='activity'){render()}else if(e.target.id==='angle'&&view==='activity'&&session?.mission.type==='daynight'){render()}});
-document.addEventListener('change',e=>{if(e.target.id==='settings-grade'){
+document.addEventListener('change',e=>{if(e.target.id==='journey-world'&&view==='journey'){
+ if(!WORLD_ORDER.includes(e.target.value))return;
+ journeyWorld=e.target.value;
+ render();
+ $('journey-world')?.focus?.({preventScroll:true});
+ document.querySelector('.skill-heading')?.scrollIntoView({block:'start',behavior:'instant'});
+ return;
+}
+if(e.target.id==='settings-grade'){
  const value=e.target.value;
  if(!YEARS.some(y=>y.id===value&&y.id!=='P'))return;
  data.grade=value;save();unitFilter='all';render();
+ $('family-settings').open=true;
+ $('settings-grade').focus({preventScroll:true});
  const pill=document.getElementById('grade-pill');if(pill)pill.textContent=`🎒 ${value}º ano`;
 }});
 document.addEventListener('submit',e=>{if(e.target.id!=='gate-form')return;e.preventDefault();if(Number($('parent-gate-input')?.value)===gateAnswer){parentAllowed=true;closeGate();navigate('parents')}else{$('gate-error').textContent='Confira a continha e tente novamente.';$('parent-gate-input').select()}});
-window.MissaoAprenderSyncBridge={legacyData:()=>load(),getData:()=>data,selectScope:(key,state)=>{storageScope=key||STORAGE_KEY;data=state||load();save();navigate('home')},updateScope:(key,state)=>{
+window.MissaoAprenderSyncBridge={legacyData:()=>load(),getData:()=>data,readScope:readStored,selectScope:(key,state)=>{parentAllowed=false;familyPeriod=7;closeGate();storageScope=key||STORAGE_KEY;data=state||load();save();navigate('home')},updateScope:(key,state)=>{
  if(key!==storageScope)return;
  data=state;save();
  if(view==='activity'||view==='result')$('star-indicator').textContent=`⭐ ${totalStars()}`;

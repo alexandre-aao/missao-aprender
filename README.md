@@ -5,6 +5,36 @@ Projeto educacional independente, com foco no 1º ano e revisão da pré-escola.
 Produção: https://missao-aprender.vercel.app
 Área dos responsáveis: https://missao-aprender.vercel.app/conta.html
 
+## Acompanhamento da família
+
+Na tela inicial, abra **Família** para consultar a prática do perfil ativo. O painel usa o calendário local e inclui hoje. Selecione 7 dias para ver cada dia ou 28 dias para comparar quatro semanas consecutivas. Toque em uma coluna para consultar os totais.
+
+O relatório considera as missões disponíveis no ano selecionado e o histórico armazenado de até 3.000 respostas. Cada desafio resolvido conta uma vez, mesmo após várias tentativas. Os percentuais medem acertos de primeira. Uma trilha sem respostas fica sem percentual.
+
+O painel sugere revisar uma missão se pelo menos dois dos últimos cinco desafios no período exigiram nova tentativa. Dois acertos de primeira consecutivos retiram a indicação. As sugestões complementares vêm da trilha diária. O progresso acumulado e as configurações ficam abaixo dos gráficos.
+
+## Minha jornada
+
+A criança pode abrir a jornada pelo início, pelas aventuras ou ao concluir uma missão. O mapa mostra as habilidades por mundo, com atalhos para jogar ou repetir cada atividade. O próximo passo prioriza a partida salva, depois uma revisão dos últimos sete dias ainda não concluída na semana e, em seguida, uma atividade nova da última trilha.
+
+A meta é concluir três missões diferentes de segunda a domingo, no horário do aparelho. Repetir uma missão de semanas anteriores conta uma vez na semana atual. A meta e o mapa consideram apenas as missões disponíveis para o perfil e o ano escolar. Se houver menos de três, a meta acompanha a quantidade disponível. A troca de semana mantém estrelas e conquistas.
+
+## Revisão espaçada e sondagem
+
+Em **Minha jornada** e **Família**, a agenda considera os desafios resolvidos nos oito mundos. O cálculo usa o calendário local e o histórico disponível da trilha ativa. Cada missão conta uma vez por dia de prática. Se algum desafio exigiu nova tentativa, a revisão fica disponível no dia seguinte. Dias de prática com todos os acertos de primeira aumentam o intervalo para 3, 7, 14 e 30 dias. São critérios iniciais do aplicativo. A agenda mostra as revisões disponíveis e as três próximas. A trilha diária considera o histórico até a véspera para manter as etapas do dia.
+
+A **sondagem de matemática** é opcional do 1º ao 6º ano. Sorteia até cinco perguntas de nível inicial, uma por unidade temática disponível, e evita repetir a última missão avaliada quando há outra opção. Cada resposta recebe uma explicação. O resultado é uma amostra para sugerir atividades, sem nota ou classificação de domínio.
+
+Somente a avaliação concluída substitui o último resultado daquele perfil e ano. Sair antes de responder à última pergunta descarta a avaliação em andamento. O navegador guarda a data, os identificadores das missões e os acertos em `::sondagem`. Esses dados entram na exportação local e ficam fora da sincronização. A sondagem preserva a missão salva, as estrelas e a meta. O atalho de prática inicia uma missão normal. Após resolver um desafio dessa habilidade, a indicação sai das pendências da sondagem.
+
+## Dificuldade adaptativa
+
+O aplicativo calcula a ajuda a cada novo desafio, por perfil e missão, sem consultar o servidor. O período selecionado no relatório não altera o jogo. Os critérios iniciais são ajustáveis em `src/core/journey.js`.
+
+- Com dois ou mais desafios que exigiram outra tentativa entre os quatro mais recentes, o jogo oferece uma pista antecipada e usa o nível inicial. Dois acertos de primeira seguidos encerram essa ajuda.
+- Três acertos de primeira entre os últimos quatro levam ao nível intermediário. Sete entre oito levam ao avançado. Com menos de três registros, o jogo aproveita os totais da habilidade quando disponíveis.
+- A contagem, a soma, a comparação e os geradores curriculares que aceitam níveis ajustam a complexidade. Experimentos e jogos com roteiro fixo mantêm suas etapas. As regras de estrelas e conclusão continuam iguais.
+
 ## Arquitetura
 
 - Vercel Vite Multi-Page: `index.html` e `conta.html`, com APIs `/api/perfis` e `/api/admin`.
@@ -18,11 +48,30 @@ Produção: https://missao-aprender.vercel.app
 ## Instalação
 
 ```sh
-npm install
+npm ci
+npm test
 npm run build
 ```
 
 Use Node 22+ e configure as variáveis descritas em `.env.example` diretamente na Vercel ou em `.env.local` (não versionado). **Não colocar `DATABASE_URL` no cliente.** O banco usa a role `missao_api_user`, não a conta dona do banco.
+
+## Mapa das aventuras
+
+Em **Aventuras**, alterne entre **Mapa** e **Lista**. A estrela indica o mundo da próxima missão sugerida e o sinal de confirmação indica um mundo concluído. O atalho **Trilha de hoje** leva às sugestões do dia. A escolha entre mapa e lista é mantida durante a sessão da página.
+
+O módulo `src/ui/atlas.js` recebe o progresso das missões visíveis no ano selecionado. As ilustrações em `public/assets/worlds` usam as chaves dos mundos como nomes de arquivo. Para adicionar um mundo, inclua sua ilustração WebP, seu nome curto no mapa e sua cor no arquivo `src/ui/atlas.css`.
+
+## Álbum de conquistas
+
+As 20 medalhas incluem oito de mundos, oito de habilidades e quatro marcos. Cada medalha de habilidade exige duas missões diferentes de um mesmo tema. O botão **Praticar** abre uma missão que falta no ano escolar atual, respeitando a visibilidade do catálogo.
+
+O traje Lunar está disponível no início. Aurora, Cometa e Solar são liberados com 1, 5 e 12 missões diferentes concluídas. O álbum considera o progresso anterior, inclusive de outros anos. A capivara usa o traje mais avançado disponível até a criança escolher outro. A preferência é local por perfil, na chave com sufixo `::traje`. As regras em `src/core/rewards.js` usam o progresso existente e não exigem migração no banco.
+
+## Retomada no aparelho
+
+A página inicial oferece **Continuar** e **Recomeçar** para a última missão iniciada no perfil. O marcador local em `src/core/progress.js` guarda etapa, tentativas e, nas questões sorteadas, semente e nível. Os tabuleiros interativos reabrem no começo da rodada atual. O marcador não é enviado à API.
+
+A sincronização em `sync-core.js` reúne os eventos únicos antes de calcular as habilidades. Os totais anteriores servem como mínimo quando parte do histórico já saiu da janela de 3.000 registros. Eventos antigos sem identificador são comparados pelos campos do registro. A reconciliação não consegue reconstruir tentativas ausentes nos dois aparelhos.
 
 ## Segurança
 
@@ -33,11 +82,22 @@ Use Node 22+ e configure as variáveis descritas em `.env.example` diretamente n
 - RLS ativa nas tabelas sensíveis e role de API com funções SQL explicitamente restritas.
 - Prévias protegidas por Vercel Authentication. O site educacional em produção está público, mas APIs protegidas exigem login.
 
+## Sessão e recuperação do progresso
+
+Ao confirmar a saída, a tela da conta limpa os formulários e as listas privadas, esquece o último perfil e comunica a saída às outras abas da mesma origem usando o armazenamento do navegador. Abas do jogo descartam respostas antigas. O aplicativo volta a consultar a sessão ao retornar à aba ou restaurar uma página do cache. Se o armazenamento estiver bloqueado, o aviso imediato entre abas pode não chegar.
+
+Sair da conta preserva no navegador o progresso por perfil, a retomada, o traje e as sondagens. Em aparelho compartilhado, use perfis de navegador separados. Antes de limpar os dados do navegador, confira a sincronização e exporte o progresso que quiser manter. Retomadas e sondagens são locais.
+
+A sincronização confere o identificador do perfil e a revisão da resposta. A requisição de progresso tem limite de 15 segundos. Em conflito de revisão, o jogo relê o progresso remoto e tenta mesclar até três vezes. Se o envio continuar pendente, use **Sincronizar agora** com o perfil selecionado. O retorno da conexão também aciona uma tentativa para o perfil ativo com envio pendente.
+
 ## Verificações
 
 - `python test_unificado.py`: catálogo de missões, filtros, matemática, pré-escola, ciências, anos 1–6, exportação e mobile.
 - `node --test tests/*.test.mjs`: validações de perfis e cabeçalhos.
 - `python tests/test_admin_ui.py`: renderização em desktop e mobile, conta, painel admin e cadastro em simulação.
+- `python tests/test_sync_ui.py` verifica troca de irmãos, sessão expirada, resposta tardia após saída, perfil divergente, perda de rede e conflito entre dispositivos.
+- `python tests/test_fase3_familia_ui.py` verifica solicitações, saída confirmada ou recusada, manutenção e funcionamento local sem conexão.
+- As suítes locais de navegador usam autenticação e APIs simuladas. Antes de liberar contas, validar em homologação com duas contas de teste, perfis separados e dois navegadores. Conferir login, troca de perfil, gravação, retomada, saída em outra aba e acesso à administração.
 - Testes de banco: administrador inicial permitido; outro usuário bloqueado; role da API sem acesso direto à tabela administrativa.
 - Build da Vercel: 270 módulos, `dist/index.html` e `dist/conta.html`, deployment READY.
 

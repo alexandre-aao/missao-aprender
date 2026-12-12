@@ -9,6 +9,22 @@ let bridge=null;
 const base=import.meta.env.VITE_NEON_AUTH_URL;
 const auth=base?createAuthClient(base):null;
 let user=null,profiles=[],active=null,revision=0,busy=false,pending=false,queued=false;
+let generation=0;
+const requests=new Set();
+function assertSession(epoch){
+ if(epoch!==generation||!user)throw Error('Sessão encerrada.');
+}
+function progressResponse(result,id,expected){
+ if(result?.perfil_id!==id||!Number.isSafeInteger(result.revisao)||result.revisao<0||
+    (expected===undefined? !Object.hasOwn(result,'estado') : result.revisao<=expected)){
+  throw Error('A confirmação do progresso não corresponde ao perfil ou à revisão esperada.');
+ }
+ if(expected===undefined){
+  if(result.estado===null&&result.revisao!==0)throw Error('Progresso incompleto. Tente novamente.');
+  if(result.estado!==null)normalizarEstado(result.estado);
+ }
+ return result;
+}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null')}catch{return null}};
 const asJWT=t=>typeof t==='string'&&/^[\w-]+\.[\w-]+\.[\w-]+$/.test(t);
@@ -24,7 +40,9 @@ function say(text){const status=document.getElementById('sync-status');if(status
 function statusLabel(){let status=document.getElementById('sync-status');if(!status){status=el('span','sync-status');status.id='sync-status';status.setAttribute('role','status');mount.append(status)}return status}
 async function bearer(){
  if(!auth)throw Error('Autenticação indisponível.');
+ const epoch=generation;
  const s=await auth.getSession();
+ assertSession(epoch);
  if(!s?.data?.user||s.data.user.id!==user?.id){disconnect();throw Error('Sessão terminada. Entre novamente na conta.');}
  try{
   const r=await auth.token();
@@ -35,11 +53,27 @@ async function bearer(){
  throw Error('Não foi possível emitir a autorização de acesso.');
 }
 async function api(path,method='GET',payload){
+ const epoch=generation;
  const token=await bearer();
- const response=await fetch(path,{method,cache:'no-store',headers:{Authorization:'Bearer '+token,...(payload?{'Content-Type':'application/json'}:{})},body:payload?JSON.stringify(payload):undefined});
- const data=await response.json().catch(()=>({}));
- if(!response.ok){const err=new Error(data.erro||'Serviço de progresso indisponível.');err.status=response.status;throw err}
- return data;
+ assertSession(epoch);
+ const controller=new AbortController();
+ requests.add(controller);
+ const timeout=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(path,{method,cache:'no-store',signal:controller.signal,headers:{Authorization:'Bearer '+token,...(payload?{'Content-Type':'application/json'}:{})},body:payload?JSON.stringify(payload):undefined});
+  const data=await response.json().catch(()=>({}));
+  assertSession(epoch);
+  if(!response.ok){
+   if(response.status===401)disconnect();
+   const err=new Error(data?.erro||'Serviço de progresso indisponível.');
+   err.status=response.status;throw err;
+  }
+  return data;
+ }catch(error){
+  if(error.name==='AbortError')throw Error('A conexão demorou demais. Tente novamente.');
+  if(error instanceof TypeError)throw Error('Não foi possível conectar ao serviço de progresso.');
+  throw error;
+ }finally{clearTimeout(timeout);requests.delete(controller)}
 }
 function hideAdminLink(){
  adminCheck++;
@@ -55,11 +89,15 @@ async function refreshAdminLink(){
  }
 }
 function resetToVisitor(){active=null;revision=0;pending=false;queued=false;bridge.selectScope(null,bridge.legacyData());}
-function disconnect(){user=null;profiles=[];hideAdminLink();resetToVisitor();visitorUI()}
+function disconnect(){
+ generation++;
+ for(const controller of requests)controller.abort();
+ busy=false;user=null;profiles=[];hideAdminLink();resetToVisitor();visitorUI();
+}
 function visitorUI(){
  mount.classList.add('visitor-status');
  const details=el('details');
- details.append(el('summary','sync-heading','☁️ Salvo neste aparelho'));
+ details.append(el('summary','sync-heading','📱 Modo local'));
  mount.replaceChildren(details);
  details.append(note('Para continuar em outro dispositivo, entre como responsável e escolha o perfil infantil.'),anchor('Conta e perfis','./conta.html'));
 }
@@ -93,14 +131,16 @@ function selectedUI(){
 }
 async function activate(profileId){
  if(busy)return;const profile=profiles.find(p=>p.id===profileId);if(!profile)return;
+ const epoch=generation;
  busy=true;
  const controls=[...mount.querySelectorAll('button,select')];
  controls.forEach(control=>control.disabled=true);
  statusLabel();say('Buscando seu perfil e seu progresso…');
  try{
   const key=profileStorageKey(user.id,profile.id);
-  const result=await api('/api/progresso?perfil_id='+encodeURIComponent(profileId));
-  const local=read(key),remote=result.estado;
+  const result=progressResponse(await api('/api/progresso?perfil_id='+encodeURIComponent(profileId)),profileId);
+  assertSession(epoch);
+  const local=bridge.readScope(key),remote=result.estado;
   let merged;
   if(local&&remote)merged=mesclarProgressos(local,remote);
   else if(local)merged=normalizarEstado(local);
@@ -113,12 +153,13 @@ async function activate(profileId){
   pending=Boolean(local&&(!remote||JSON.stringify(merged)!==JSON.stringify(remote)));
   selectedUI();
   // A mesclagem só será enviada depois que o estado de ativação for liberado.
- }catch(e){say(e.message||'Não foi possível selecionar o perfil. Nenhum progresso foi substituído.');}
- finally{busy=false;controls.forEach(control=>control.disabled=false)}
- if(active&&pending)await upload();
+ }catch(e){if(epoch===generation)say(e.message||'Não foi possível selecionar o perfil. Nenhum progresso foi substituído.');}
+ finally{if(epoch===generation){busy=false;controls.forEach(control=>control.disabled=false)}}
+ if(epoch===generation&&active&&pending)await upload();
 }
 async function upload(){
  if(!active||busy)return;
+ const epoch=generation;
  busy=true;queued=false;say('Sincronizando com segurança...');
  const controls=[...mount.querySelectorAll('button')];
  controls.forEach(control=>control.disabled=true);
@@ -127,7 +168,8 @@ async function upload(){
   const {profileId:id,key}=active;
   for(let attempt=0;attempt<3;attempt++){
    // Sempre conferir o servidor antes de enviar para evitar sobrescrever o outro aparelho.
-   const remote=await api('/api/progresso?perfil_id='+encodeURIComponent(id));
+   const remote=progressResponse(await api('/api/progresso?perfil_id='+encodeURIComponent(id)),id);
+   assertSession(epoch);
    revision=remote.revisao;
    const state=remote.estado?mesclarProgressos(local,remote.estado):local;
    if(active?.key!==key)return;
@@ -135,18 +177,21 @@ async function upload(){
     reconcile(state,key,'Tudo sincronizado.');return;
    }
    try{
-    const result=await api('/api/progresso','PUT',{perfil_id:id,revisao_esperada:revision,estado:state});
+    const result=progressResponse(await api('/api/progresso','PUT',{perfil_id:id,revisao_esperada:revision,estado:state}),id,revision);
+    assertSession(epoch);
     if(!active||active.profileId!==id)throw Error('Perfil foi alterado durante a sincronização.');
     revision=result.revisao;
     reconcile(state,key,'Sincronizado com segurança.');
     return;
    }catch(err){if(err.status===409&&attempt<2){local=normalizarEstado(bridge.getData());continue}throw err}
   }
- }catch(e){pending=true;say((e.message||'Falha de conexão.')+' Seu progresso permanece salvo neste aparelho.');}
+ }catch(e){if(epoch===generation){pending=true;say((e.message||'Falha de conexão.')+' Sincronização pendente. Tente novamente.');}}
  finally{
-  busy=false;
-  controls.forEach(control=>control.disabled=false);
-  if(active&&queued)void upload();
+  if(epoch===generation){
+   busy=false;
+   controls.forEach(control=>control.disabled=false);
+   if(active&&queued)void upload();
+  }
  }
 }
 function reconcile(state,key,message){
@@ -168,21 +213,24 @@ function importLegacy(){
  }catch(e){say(e.message||'Não foi possível importar. Os dados originais foram mantidos.');}
 }
 async function init(){
+ const epoch=generation;
  bridge=window.MissaoAprenderSyncBridge;
  if(!mount||!bridge)return;
  if(!auth){visitorUI();return}
  header('Buscando seu perfil…');
  statusLabel();
  try{
-  const s=await auth.getSession();if(!s?.data?.user){visitorUI();return}
+  const s=await auth.getSession();if(epoch!==generation)return;
+  if(!s?.data?.user){visitorUI();return}
   user={id:s.data.user.id};
   void refreshAdminLink();
-  const data=await api('/api/perfis');profiles=data.perfis||[];
+  const data=await api('/api/perfis');assertSession(epoch);profiles=data.perfis||[];
   if(!profiles.length){header('Nenhum perfil infantil cadastrado');anchor('Criar perfil com o responsável','./conta.html');return}
   const remembered=profiles.find(profile=>profile.id===read(rememberedKey()));
   if(remembered)renderResume(remembered);
   else renderChooser();
  }catch{
+  if(epoch!==generation)return;
   if(!user){visitorUI();return}
   header('Não foi possível carregar os perfis');
   note('Você ainda pode jogar neste aparelho.');
@@ -191,15 +239,24 @@ async function init(){
 }
 window.addEventListener('missao-aprender:mission-complete',()=>{if(active){pending=true;if(busy)queued=true;else void upload()}});
 window.addEventListener('online',()=>{if(active&&pending)upload()});
-document.addEventListener('visibilitychange',async()=>{
- if(document.hidden)return;
- if(active){try{await bearer()}catch{disconnect()}}
- if(user)void refreshAdminLink();
+async function revalidate(){
+ const epoch=generation;
+ if(!user)return;
+ try{
+  const s=await auth.getSession();
+  if(epoch!==generation)return;
+  if(!s?.data?.user||s.data.user.id!==user.id){disconnect();return}
+  void refreshAdminLink();
+ }catch{if(epoch===generation)disconnect()}
+}
+window.addEventListener('storage',e=>{
+ if(e.key==='missao-aprender:logout'&&bridge&&auth)disconnect();
 });
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void revalidate()});
 window.addEventListener('pagehide',hideAdminLink);
 window.addEventListener('pageshow',event=>{
  if(!event.persisted)return;
- if(user)void refreshAdminLink();
+ if(user)void revalidate();
  else void init();
 });
 if(window.MissaoAprenderSyncBridge)init();

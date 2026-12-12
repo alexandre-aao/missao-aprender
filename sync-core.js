@@ -51,6 +51,29 @@ export function normalizarEstado(input) {
  assert(new TextEncoder().encode(JSON.stringify(result)).length<=MAX_BYTES,'O progresso excedeu o limite permitido.');
  return result;
 }
+// Eventos compartilhados contam apenas uma vez. Os totais anteriores são um
+// piso, pois a migração e a janela de histórico podem omitir respostas antigas.
+function reconciliarHabilidades(a,b,records){
+ const stats=new Map();
+ for(const event of records){
+  const item=stats.get(event.id)??{tries:0,correct:0,streak:0};
+  item.tries++;
+  if(event.firstTry){item.correct++;item.streak++}
+  else item.streak=0;
+  stats.set(event.id,item);
+ }
+ const skills={};
+ for(const id of new Set([...Object.keys(a),...Object.keys(b)])){
+  const left=a[id],right=b[id],history=stats.get(id);
+  const correct=Math.max(left?.correct??0,right?.correct??0,history?.correct??0);
+  const tries=Math.max(left?.tries??0,right?.tries??0,correct+(history?history.tries-history.correct:0));
+  const streak=history && (history.tries===tries||history.streak<history.tries)
+   ? history.streak : Math.max(left?.streak??0,right?.streak??0,history?.streak??0);
+  const mastered=history?.tries===tries ? correct>=10&&correct/tries>=.75 : Boolean(left?.mastered||right?.mastered);
+  skills[id]={tries,correct,streak,mastered};
+ }
+ return skills;
+}
 export function mesclarProgressos(local,remoto){
  const a=normalizarEstado(local),b=normalizarEstado(remoto);
  const missions={...b.missions};
@@ -59,18 +82,15 @@ export function mesclarProgressos(local,remoto){
   if(!other){missions[id]=item;continue}
   missions[id]={stars:Math.max(item.stars,other.stars),lastStars:(item.completedAt||'')>=(other.completedAt||'')?item.lastStars:other.lastStars,completedAt:(item.completedAt||'')>=(other.completedAt||'')?item.completedAt:other.completedAt};
  }
- const skills={...b.skills};
- for(const [id,item] of Object.entries(a.skills)){
-  const other=skills[id];
-  skills[id]=other?{tries:Math.max(item.tries,other.tries),correct:Math.max(item.correct,other.correct),streak:Math.max(item.streak,other.streak),mastered:item.mastered||other.mastered}:item;
-  skills[id].correct=Math.min(skills[id].correct,skills[id].tries);
- }
  const events=new Map();
  for(const v of [...b.records,...a.records]){
   const key=v.eventId||JSON.stringify([v.id,v.world,v.date,v.firstTry,v.errors,v.legacy||false]);
   if(!events.has(key))events.set(key,v);
  }
- const records=[...events.values()].sort((x,y)=>x.date.localeCompare(y.date)).slice(-MAX_RECORDS);
+ const ordered=[...events.values()].sort((x,y)=>Date.parse(x.date)-Date.parse(y.date)||
+  (x.eventId??'').localeCompare(y.eventId??'')||Number(x.firstTry)-Number(y.firstTry));
+ const skills=reconciliarHabilidades(a.skills,b.skills,ordered);
+ const records=ordered.slice(-MAX_RECORDS);
  return normalizarEstado({version:2,grade:a.grade,missions,skills,records,started:a.started<b.started?a.started:b.started,migrated:{piloto:a.migrated.piloto||b.migrated.piloto,matematica:a.migrated.matematica||b.migrated.matematica}});
 }
 export function hasProgress(data){

@@ -65,3 +65,32 @@ test('tamanho de sincronização é limitado',()=>{
  assert.throws(()=>normalizarEstado(a),/grande demais/);
  assert.equal(MAX_BYTES,480000);
 });
+
+function resposta(n,firstTry){
+ return {id:'h01',world:'math',firstTry,errors:firstTry?0:1,date:new Date(1700000000000+n).toISOString(),eventId:'evento-00'+n};
+}
+test('dois aparelhos com respostas independentes mantêm os dois resultados',()=>{
+ const a=base(),b=base();
+ a.records=[resposta(1,true)]; b.records=[resposta(2,false)];
+ a.skills.h01={tries:1,correct:1,streak:1,mastered:false};
+ b.skills.h01={tries:1,correct:0,streak:0,mastered:false};
+ const c=mesclarProgressos(a,b);
+ assert.deepEqual(c.skills.h01,{tries:2,correct:1,streak:0,mastered:false});
+ assert.deepEqual(mesclarProgressos(b,a),c);
+ assert.deepEqual(mesclarProgressos(c,a),c);
+ assert.deepEqual(mesclarProgressos(c,b),c);
+});
+test('mesclagem com histórico comum e parcial preserva contadores antigos',()=>{
+ const a=base(),b=base();
+ a.records=[resposta(1,true),resposta(2,false)];
+ b.records=[resposta(1,true),resposta(3,true)];
+ a.skills.h01={tries:2,correct:1,streak:0,mastered:false};
+ b.skills.h01={tries:2,correct:2,streak:2,mastered:false};
+ const c=mesclarProgressos(a,b);
+ assert.deepEqual(c.skills.h01,{tries:3,correct:2,streak:1,mastered:false});
+ a.skills.h01={tries:25,correct:20,streak:0,mastered:true};
+ const d=mesclarProgressos(a,b);
+ assert.equal(d.skills.h01.tries,25);
+ assert.equal(d.skills.h01.correct,20);
+ assert.deepEqual(mesclarProgressos(d,b),d);
+});
