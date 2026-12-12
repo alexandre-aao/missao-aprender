@@ -201,7 +201,10 @@ function selectionBoard(round,state,disabled){
  const items=tiles.map(tile=>button(kind==='choose'?'choose':'select',tile.id,`${label(tile)}${kind==='shop'?`<small>${price(tile.cents)}</small>`:''}`,{
   disabled,pressed:kind==='choose'?undefined:state.selected.includes(tile.id)
  })).join('');
- if(kind==='choose')return `<div class="exp-options">${items}</div>`;
+ if(kind==='choose'){
+  const symbols=tiles.length===3&&tiles.every(tile=>!tile.icon&&Array.from(tile.label).length===1);
+  return `<div class="exp-options${symbols?' exp-symbols':''}">${items}</div>`;
+ }
  const isShop=kind==='shop';
  const chosen=state.selected.map(id=>{
   const tile=tiles.find(t=>t.id===id);
@@ -237,7 +240,7 @@ function render(round,state,resolved){
  </div>`;
 }
 function result(round,state){
- const path=round.kind==='program'?state.commands.map(command=>directions[command[0]][2]+(command[1]?' ×2':'')).join('  '):'';
+ const path=round.kind==='program'&&state?.commands?state.commands.map(command=>directions[command[0]][2]+(command[1]?' ×2':'')).join('  '):'';
  return `<p>${escape(round.explain)}</p>${path?`<p class="result-path" aria-label="Seu caminho">${path}</p>`:''}`;
 }
 window.MissaoMundos.activity = {create,action,render,programSteps,result,factoryHint};

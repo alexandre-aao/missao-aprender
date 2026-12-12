@@ -82,7 +82,8 @@ const NEW_SKILLS=[
  ['a-p03','P','numeros','Um a mais e um a menos','Descubra vizinhos dos números pequenos','neighbor',7,'']
 ];
 for(const [id,grade,unit,title,desc,kind,max,bncc] of NEW_SKILLS)SKILLS.push({id,grade,unit,title,desc,kind,max,bncc});
-const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+function question(s,level=1,rng=Math.random){
+const rand=(a,b)=>Math.floor(rng()*(b-a+1))+a;
 const pick=a=>a[rand(0,a.length-1)];
 const clamp=(v,a,b)=>Math.max(a,Math.min(v,b));
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -91,7 +92,6 @@ const signed=n=>n<0?`−${Math.abs(n)}`:String(n);
 const el=id=>document.getElementById(id);
 const namedIcons=[['🍓','morangos',false],['⭐','estrelas',true],['🍎','maçãs',true],['🐟','peixes',false],['🍪','biscoitos',false],['🦋','borboletas',true],['🌸','flores',true],['🚗','carrinhos',false]];
 const visItems=(n,ico)=>Array.from({length:n},()=>`<span class="vis-item">${ico}</span>`).join('');
-function opts(answer,choices){let a=[...new Set(choices.map(String))];if(!a.includes(String(answer)))a.push(String(answer));while(a.length<4)a.push(String(rand(0,50)));return a.sort(()=>Math.random()-.5).slice(0,4).includes(String(answer))?shuffle(a).slice(0,4):shuffle([String(answer),...shuffle(a.filter(x=>x!==String(answer))).slice(0,3)]);}
 function shuffle(arr){const a=arr.slice();for(let i=a.length-1;i>0;i--){let j=rand(0,i);[a[i],a[j]]=[a[j],a[i]]}return a}
 function numbers(answer,min=0,step=1){let a=new Set([String(answer)]);let tries=0;while(a.size<4&&tries++<45){let offset=pick([-3,-2,-1,1,2,3,4,-4])*step;let n=Math.round((Number(answer)+offset)*100)/100;if(n>=min)a.add(String(n))}return shuffle([...a].slice(0,4))}
 const icons=namedIcons.map(([icon])=>icon);
@@ -140,7 +140,7 @@ const practiceHints = {
  power:'Use a base como fator tantas vezes quanto indica o expoente.'
 };
 
-function question(s,level=1){
+
  const max=s.max, L=clamp(level,1,3), kind=s.kind;
  let a,b,answer,prompt,visual='',explain='',options=[];
  const close=n=>numbers(n,0,1);

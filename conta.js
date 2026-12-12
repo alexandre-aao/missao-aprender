@@ -3,6 +3,7 @@ import { createAuthClient } from '@neondatabase/auth';
 const $ = id => document.getElementById(id);
 const base = import.meta.env.VITE_NEON_AUTH_URL;
 const auth = base ? createAuthClient(base) : null;
+let accountEpoch=0,accountId=null;
 const allowSignup = import.meta.env.VITE_SIGNUPS_ENABLED === 'true';
 const avatarIcons = {astronauta:'🚀',robo:'🤖',estrela:'🌟',foguete:'🛸',planeta:'🪐',dinossauro:'🦕'};
 const panels = ['carregando','entrar','cadastrar','perfis','recuperar','nova-senha','verificar'];
@@ -28,9 +29,12 @@ async function token(){
   throw Error('Conta autenticada, mas a autorização do servidor não foi emitida. Atualize esta página.');
 }
 async function api(path,method='GET',body){
+  const epoch=accountEpoch;
   const authorization=await token();
+  if(epoch!==accountEpoch)throw Error('Sessão encerrada.');
   const response=await fetch(path,{method,cache:'no-store',headers:{Authorization:`Bearer ${authorization}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   const data=await response.json().catch(()=>({}));
+  if(epoch!==accountEpoch)throw Error('Sessão encerrada.');
   if(!response.ok)throw Error(data.erro||'Não foi possível concluir a operação.');
   return data;
 }
@@ -146,14 +150,18 @@ async function loadAdmin(){
   }catch{ /* Quem não possui permissão nunca recebe dados administrativos. */ }
 }
 async function restore(fromLogin=false){
+  const epoch=accountEpoch;
   if(!auth){screen('entrar');inform('Serviço de autenticação indisponível.');return;}
   let result;try{result=await auth.getSession();}catch{screen('entrar');if(fromLogin)inform('Não foi possível consultar a sessão.');return;}
+  if(epoch!==accountEpoch)return;
   if(!result?.data?.user){screen('entrar');if(fromLogin)inform('Entre novamente.');return;}
+  accountId=result.data.user.id;
   $('usuario-logado').textContent=result.data.user.email||'Conta autenticada';
   const admin=loadAdmin();
   screen('perfis');
   try{await loadProfiles();inform('');}catch(e){profiles=[];renderProfiles();inform(e.message);}
   await admin;
+  if(epoch!==accountEpoch)return;
   try{await loadSolicitacoesFamilia();}catch(e){$('alerta-solicitacoes-familia').textContent='Solicitações temporariamente indisponíveis: '+e.message;}
 }
 function showVerification(email){verificationEmail=email;$('verificar-email').textContent=email;$('form-verificar').reset();screen('verificar');}
@@ -179,7 +187,34 @@ $('voltar-entrar').onclick=()=>{screen('entrar');inform('');};
 $('form-cadastrar').onsubmit=async event=>{event.preventDefault();if(!allowSignup){inform('Os cadastros ainda estão fechados.');return;}const f=event.currentTarget;busy(f,true);try{const d=new FormData(f);failed(await auth.signUp.email({name:String(d.get('nome')).trim(),email:String(d.get('email')).trim(),password:String(d.get('senha'))}),'Falha no cadastro.');screen('entrar');inform('Confirme seu e-mail antes de entrar.',true);}catch(e){inform(e.message);}finally{busy(f,false);}};
 $('form-perfil').onsubmit=async event=>{event.preventDefault();const form=event.currentTarget;busy(form,true);inform('');try{const d=new FormData(form),id=String(d.get('id')||'');const body={apelido:String(d.get('apelido')||'').trim(),avatar:String(d.get('avatar')||''),ano_escolar:Number(d.get('ano_escolar'))};if(id)body.id=id;else{body.sou_responsavel=d.get('sou_responsavel')==='on';body.aceito_dados=d.get('aceito_dados')==='on';}await api('/api/perfis',id?'PATCH':'POST',body);resetForm();await loadProfiles();inform('Perfil salvo com sucesso!',true);}catch(e){inform(e.message||'Não foi possível salvar o perfil.');}finally{busy(form,false);}};
 $('cancelar-edicao').onclick=resetForm;
-$('sair').onclick=async()=>{try{await auth.signOut();profiles=[];resetForm();renderProfiles();resetAdminAccess();screen('entrar');inform('Você saiu da conta.',true);}catch{inform('Não foi possível sair.');}};
+function clearAccount(){
+ accountEpoch++;
+ accountId=null;
+ profiles=[];verificationEmail='';resetEmail='';resetToken=null;
+ for(const form of document.forms)form.reset();
+ resetForm();renderProfiles();resetAdminAccess();
+ for(const id of ['usuario-logado','verificar-email','admin-lista-convites','lista-solicitacoes-familia','admin-alerta-convites','alerta-solicitacoes-familia']){
+  $(id)?.replaceChildren();
+ }
+ screen('entrar');inform('Você saiu da conta.',true);
+}
+$('sair').onclick=async()=>{
+ $('sair').disabled=true;
+ try{
+  const result=await auth.signOut();
+  failed(result,'Não foi possível sair.');
+  try{
+   localStorage.setItem('missao-aprender:logout',String(Date.now()));
+   if(accountId)localStorage.removeItem('missao-aprender:last-profile:'+accountId);
+  }catch{/* O navegador pode bloquear o armazenamento. */}
+  clearAccount();
+ }catch{inform('Não foi possível sair. Tente novamente.');}
+ finally{$('sair').disabled=false;}
+};
+window.addEventListener('storage',e=>{
+ if(e.key==='missao-aprender:logout')clearAccount();
+});
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
 $('abrir-cadastro').hidden=!allowSignup;
 if(!allowSignup)$('aviso-cadastro').textContent='Novos cadastros serão liberados após as verificações de segurança.';
 if(resetToken){screen('nova-senha');$('form-nova-senha').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget;busy(form,true);inform('');try{const d=new FormData(form),pw=String(d.get('senha')||'');if(pw!==String(d.get('confirmacao')||''))throw Error('As senhas não coincidem.');failed(await auth.resetPassword({newPassword:pw,token:resetToken}),'Link inválido.');resetToken=null;screen('entrar');inform('Senha atualizada.',true);}catch(err){inform(err.message);}finally{busy(form,false);}};}else{restore(false);if(resetError)inform('Link expirado. Use a recuperação por código.');}

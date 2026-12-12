@@ -2,7 +2,7 @@ import re,json,os,tempfile
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 P=Path(__file__).resolve().parent
-HTML=(P/'index.html').read_text(); CSS=(P/'style.css').read_text()+'\n'+(P/'infantil.css').read_text(); SCRIPTS=('curriculo.js','novos-mundos.js','novas-atividades.js','app.js')
+HTML=(P/'index.html').read_text(); CSS=(P/'style.css').read_text()+'\n'+(P/'infantil.css').read_text()+'\n'+(P/'src/ui/atlas.css').read_text()+(P/'src/ui/album.css').read_text()+(P/'src/ui/family.css').read_text(); SCRIPTS=('curriculo.js','novos-mundos.js','novas-atividades.js','src/core/progress.js','src/core/journey.js','src/ui/atlas.js','src/core/rewards.js','src/ui/album.js','src/ui/family.js','src/ui/learning.js','app.js')
 CORE=''.join('<script>'+ (P/name).read_text()+'</script>' for name in SCRIPTS)
 
 def document(store=None):
@@ -10,6 +10,9 @@ def document(store=None):
     stub='<script>window.__testStore='+payload+';Object.defineProperty(window,"localStorage",{configurable:true,value:{getItem:k=>Object.prototype.hasOwnProperty.call(window.__testStore,k)?window.__testStore[k]:null,setItem:(k,v)=>{window.__testStore[k]=String(v)},removeItem:k=>{delete window.__testStore[k]}}});</script>'
     s=HTML.replace('<link rel="stylesheet" href="./style.css">','<style>'+CSS+'</style>')
     s=s.replace('<link rel="stylesheet" href="./infantil.css">','')
+    s=s.replace('<link rel="stylesheet" href="./src/ui/atlas.css">','')
+    s=s.replace('<link rel="stylesheet" href="./src/ui/album.css">','')
+    s=s.replace('<link rel="stylesheet" href="./src/ui/family.css">','')
     for module in (*SCRIPTS,'sync-ui.js'):
         s=s.replace(f'<script type="module" src="./{module}"></script>','')
     s=s.replace('</body>',stub+CORE+'</body>')
@@ -91,6 +94,11 @@ def main():
     go_world(desktop,'science')
     unlock(desktop)
     assert desktop.get_by_text('Acompanhamento da família').count()==1
+    desktop.get_by_role('button',name='28 dias').click()
+    assert desktop.locator('[data-bucket]').count()==4
+    desktop.get_by_role('button',name='7 dias').click()
+    assert desktop.locator('[data-bucket]').count()==7
+    desktop.locator('#family-settings summary').click()
     assert desktop.locator('#settings-grade').input_value()=='1'
     desktop.locator('#settings-grade').select_option('3')
     assert desktop.locator('#grade-pill').inner_text()=='🎒 3º ano'
@@ -105,6 +113,7 @@ def main():
     assert rerun.evaluate('window.MissaoAprenderTest.getData().grade')=='3'
     assert rerun.evaluate('window.MissaoAprenderTest.getData().missions.h07.stars')>=1
     unlock(rerun)
+    rerun.locator('#family-settings summary').click()
     with rerun.expect_download() as dl:
       rerun.locator('[data-export]').click()
     assert dl.value.suggested_filename.endswith('.json')

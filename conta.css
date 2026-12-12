@@ -55,3 +55,14 @@
 .account-request-card .account-request-reply{background:#f2effc;border-radius:11px;padding:10px;color:#453d77}
 #painel-solicitacoes-familia textarea,#painel-solicitacoes-familia select{width:100%;padding:11px;border-radius:11px;border:1px solid #d7d0e8;background:#fff;color:#292643;font:inherit}
 #painel-solicitacoes-familia textarea{resize:vertical}
+
+.account-main .account-banner {background:#2e205e url('/assets/galaxy.webp') center/cover;gap:22px}
+.account-main .account-rocket {object-fit:contain;width:clamp(78px,11vw,124px);height:auto}
+.account-main .account-banner p,.account-main .account-help {font-size:15px}
+.account-main .account-help {color:#555b73}
+.account-main .account-panel h2 {color:var(--title-ink)}
+.account-main .account-form label {font-size:14px}
+@media(max-width:600px){
+ .account-main .account-banner {padding:22px;gap:8px;align-items:flex-start;flex-direction:column}
+ .account-main .account-rocket {display:block;width:72px}
+}

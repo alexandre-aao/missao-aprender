@@ -9,9 +9,19 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🚀%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./infantil.css">
+  <link rel="stylesheet" href="./src/ui/atlas.css">
+  <link rel="stylesheet" href="./src/ui/album.css">
+  <link rel="stylesheet" href="./src/ui/family.css">
   <script type="module" src="./curriculo.js"></script>
   <script type="module" src="./novos-mundos.js"></script>
   <script type="module" src="./novas-atividades.js"></script>
+  <script type="module" src="./src/core/progress.js"></script>
+  <script type="module" src="./src/core/journey.js"></script>
+  <script type="module" src="./src/ui/atlas.js"></script>
+  <script type="module" src="./src/core/rewards.js"></script>
+  <script type="module" src="./src/ui/album.js"></script>
+  <script type="module" src="./src/ui/family.js"></script>
+  <script type="module" src="./src/ui/learning.js"></script>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./sync-ui.js"></script>
 </head>
@@ -27,14 +37,15 @@
       </nav>
       <a href="./conta.html" class="parent-link parent-account">👪 Conta e perfis <span aria-hidden="true">↗</span></a>
       <div class="side-note"><span class="note-orbit">🪐</span><strong>Aprenda no seu ritmo!</strong><p>Errar, tentar de novo e fazer perguntas também é aprender.</p></div>
-      <button type="button" id="parents-sidebar" class="parent-link">👨‍👩‍👧 Para a família <span aria-hidden="true">↗</span></button>
+
     </aside>
     <div class="app-main">
       <header class="topbar">
         <div class="top-title"><small>UMA AVENTURA DE CADA VEZ</small><strong id="section-name">Início</strong></div>
-        <div class="top-right"><span class="grade-pill" id="grade-pill">🎒 1º ano</span><span id="star-indicator" class="star-pill" title="Estrelas conquistadas">⭐ 0</span><button type="button" class="parent-top" id="parents-top">👨‍👩‍👧 <span>Família</span></button></div>
+        <div class="top-right"><span class="grade-pill" id="grade-pill">🎒 1º ano</span><span id="star-indicator" class="star-pill" title="Estrelas conquistadas">⭐ 0</span><button type="button" class="parent-top" id="parents-top" aria-label="Espaço da família">👨‍👩‍👧 <span>Família</span></button></div>
       </header>
       <section id="sync-banner" class="sync-ribbon" aria-label="Sincronização do aprendizado"></section>
+      <div id="storage-warning" role="alert" hidden>Não conseguimos salvar neste aparelho. Mantenha esta página aberta e peça ajuda a um adulto.</div>
       <main id="main" tabindex="-1" aria-live="polite"></main>
       <footer>Feito com curiosidade e carinho · Sem anúncios · Progresso por perfil infantil com sincronização opcional</footer>
     </div>

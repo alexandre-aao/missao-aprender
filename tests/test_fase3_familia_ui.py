@@ -47,6 +47,16 @@ with sync_playwright() as p:
   page.get_by_role('button',name='Enviar solicitação').click()
   page.get_by_text('Solicitação registrada.',exact=False).wait_for()
   assert page.evaluate('window.tickets.length')==2
+  page.evaluate("window.mockAuth.signOut=async()=>({error:{message:'offline'}})")
+  page.locator('#sair').click()
+  page.get_by_text('Não foi possível sair. Tente novamente.',exact=True).wait_for()
+  assert page.locator('#perfis').is_visible()
+  page.evaluate("window.mockAuth.signOut=async()=>({data:{success:true}})")
+  page.locator('#sair').click()
+  page.get_by_text('Você saiu da conta.',exact=True).wait_for()
+  assert page.locator('#entrar').is_visible()
+  for field in ['usuario-logado','lista-solicitacoes-familia','admin-lista-convites']:
+   assert page.locator('#'+field).text_content()==''
   assert not errors,errors
   assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),f'overflow conta {width}'
   print('OK fase3 conta família',width,height,'pedido, resposta, isolamento do admin')
